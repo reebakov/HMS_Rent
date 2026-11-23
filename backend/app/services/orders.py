@@ -8,6 +8,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import User
 
+# Комментарий заказчика (пожелания из формы заказа; хранится в поле purpose) в описании задач Jira и заметке ВМ в vCenter
+COMMENT_LABEL = "Комментарий заказчика:"
+
 
 async def next_order_number(session: AsyncSession) -> int:
     return int(await session.scalar(text("SELECT nextval('rental_order_seq')")))

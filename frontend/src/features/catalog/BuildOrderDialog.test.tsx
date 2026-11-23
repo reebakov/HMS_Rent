@@ -68,6 +68,16 @@ describe('BuildOrderDialog', () => {
     expect(toast.success).toHaveBeenCalledWith(expect.stringContaining('HMS-42'), expect.objectContaining({ action: expect.anything() }))
   })
 
+  it('комментарий уходит как purpose', async () => {
+    const { onClose, user } = await setup()
+    await user.selectOptions(screen.getByLabelText(/Типовая сборка/), BUILD_A)
+    await fillCommon(user)
+    await user.type(screen.getByLabelText(/Комментарий/), 'Нужна вторая видеокарта')
+    await user.click(submit())
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce())
+    expect(api.post).toHaveBeenCalledWith('/requests/build', expect.objectContaining({ purpose: 'Нужна вторая видеокарта' }))
+  })
+
   it('сотрудник оформляет на свой отдел и не выбирает его', async () => {
     await setup()
     expect(screen.queryByLabelText(/Отдел/)).not.toBeInTheDocument()

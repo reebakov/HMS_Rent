@@ -5,6 +5,7 @@ import { Dialog } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { DataState, FormError, QueryError } from '@/components/ui/data-state'
 import { Field, Input } from '@/components/ui/input'
+import { OrderCommentField } from '@/features/booking/OrderComment'
 import { OrderDepartmentField, initialOrderDepartment } from '@/features/booking/OrderDepartment'
 import { useSession } from '@/auth/AuthProvider'
 import { TermLimitNote, termLimit, toastTerm } from '@/features/booking/TermLimit'
@@ -65,6 +66,7 @@ export function VmBuilderDialog({ open, onClose }: { open: boolean; onClose: () 
   const [departmentId, setDepartmentId] = useState('')
   const [nick, setNick] = useState('')
   const [until, setUntil] = useState('')
+  const [comment, setComment] = useState('')
 
   useEffect(() => {
     if (!open || !o) return
@@ -75,6 +77,7 @@ export function VmBuilderDialog({ open, onClose }: { open: boolean; onClose: () 
     setDepartmentId(initialOrderDepartment(session))
     setNick(session.user.username.split('@')[0])
     setUntil('')
+    setComment('')
     create.reset()
   }, [open, o?.min_cpu])
 
@@ -90,7 +93,7 @@ export function VmBuilderDialog({ open, onClose }: { open: boolean; onClose: () 
     try {
       const vm = await create.mutateAsync({
         cpu, ram_gb: ram, disk_gb: Math.max(disk, minDisk), department_id: Number(departmentId), template_key: templateKey,
-        requester_nick: nick, expected_return_at: until,
+        requester_nick: nick, expected_return_at: until, purpose: comment || undefined,
       })
       toastTerm(`Заказ №${vm.order_number}: виртуалка ${vm.name} создаётся — примерно 10 минут`, vm)
       onClose()
@@ -214,6 +217,8 @@ export function VmBuilderDialog({ open, onClose }: { open: boolean; onClose: () 
               <TermLimitNote until={until} base={todayLocal()} verb="оформится" />
 
               <QueryError query={departments} title="Не удалось загрузить отделы" />
+
+              <OrderCommentField value={comment} onChange={setComment} placeholder="Например: нужен Docker, открыть порт 8080" />
 
               <p className="text-xs text-muted-foreground">
                 Занято виртуалок: {o.used_by_me} из {o.max_per_user}. Диск больше {o.min_disk_gb} ГБ нужно будет расширить в Windows

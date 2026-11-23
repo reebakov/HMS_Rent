@@ -394,7 +394,7 @@ async def test_create_next_success(session, vm_on, ctx, vsphere, notify):
     assert vm.ready_at is not None
     (name, cpu, ram, disk, annotation), = vsphere.created
     assert (name, cpu, ram, disk) == ("A1001", 4, 8, 100)
-    assert "Иван Иванов" in annotation and "QA" in annotation and "проверка" in annotation
+    assert "Иван Иванов" in annotation and "QA" in annotation and "Комментарий заказчика: проверка" in annotation
     notify.assert_awaited_once()
     assert "A1001" in notify.await_args.args[0]
 

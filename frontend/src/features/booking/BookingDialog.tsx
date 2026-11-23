@@ -4,6 +4,7 @@ import { Dialog } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { FormError, QueryError } from '@/components/ui/data-state'
 import { Field, Input, Select, Textarea } from '@/components/ui/input'
+import { OrderCommentField } from '@/features/booking/OrderComment'
 import { OrderDepartmentField, initialOrderDepartment } from '@/features/booking/OrderDepartment'
 import { TierBadge } from '@/components/ui/badge'
 import { SpecGrid } from '@/features/catalog/SpecGrid'
@@ -24,7 +25,7 @@ export function BookingDialog({ computer, onClose }: { computer: Computer | null
   const [departmentId, setDepartmentId] = useState('')
   const [nick, setNick] = useState('')
   const [until, setUntil] = useState('')
-  const [purpose, setPurpose] = useState('')
+  const [comment, setComment] = useState('')
   const [os, setOs] = useState('')
 
   // при каждом открытии — подставляем данные из рабочего аккаунта
@@ -33,7 +34,7 @@ export function BookingDialog({ computer, onClose }: { computer: Computer | null
     setDepartmentId(initialOrderDepartment(session))
     setNick(session.user.username.split('@')[0])
     setUntil('')
-    setPurpose('')
+    setComment('')
     setOs('')
     create.reset()
   }, [computer?.id])
@@ -52,7 +53,7 @@ export function BookingDialog({ computer, onClose }: { computer: Computer | null
         computer_id: computer.id,
         department_id: Number(departmentId),
         requester_nick: nick,
-        purpose: purpose || undefined,
+        purpose: comment || undefined,
         expected_return_at: until,
         os_label: os || undefined,
       })
@@ -105,28 +106,26 @@ export function BookingDialog({ computer, onClose }: { computer: Computer | null
             <Field label="Планирую вернуть" required hint={`Без согласования — до ${formatDate(termLimit(todayLocal()))}`}>
               <Input type="date" min={todayLocal()} value={until} onChange={(e) => setUntil(e.target.value)} />
             </Field>
-            <Field label="Для чего нужен" hint="Необязательно">
-              <Input value={purpose} onChange={(e) => setPurpose(e.target.value)} placeholder="Новый сотрудник, тесты…" />
-            </Field>
+            {osList.length > 0 && (
+              <Field label="Операционная система" required hint="Её установит исполнитель — заявка уйдёт сразу после брони">
+                <Select value={os} onChange={(e) => setOs(e.target.value)}>
+                  <option value="" disabled>
+                    Выберите ОС
+                  </option>
+                  {osList.map((name) => (
+                    <option key={name} value={name}>
+                      {name}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            )}
           </div>
           <QueryError query={departments} title="Не удалось загрузить отделы" />
 
           <TermLimitNote until={until} base={todayLocal()} verb="оформится" />
 
-          {osList.length > 0 && (
-            <Field label="Операционная система" required hint="Её установит исполнитель — заявка уйдёт сразу после брони">
-              <Select value={os} onChange={(e) => setOs(e.target.value)}>
-                <option value="" disabled>
-                  Выберите ОС
-                </option>
-                {osList.map((name) => (
-                  <option key={name} value={name}>
-                    {name}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          )}
+          <OrderCommentField value={comment} onChange={setComment} placeholder="Например: нужны Docker и Python 3.12, диск разбить на два раздела" />
 
           {create.error && <FormError>{create.error.message}</FormError>}
         </div>

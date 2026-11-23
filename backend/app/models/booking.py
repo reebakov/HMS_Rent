@@ -34,7 +34,7 @@ class Booking(Base, TimestampMixin):
 
     requester_name: Mapped[str] = mapped_column(String(255))
     requester_nick: Mapped[str] = mapped_column(String(128))
-    purpose: Mapped[str | None] = mapped_column(Text)
+    purpose: Mapped[str | None] = mapped_column(Text)  # комментарий заказчика (пожелания); поле исторически называется purpose
     os_label: Mapped[str | None] = mapped_column(String(64))  # ОС, которую поставит исполнитель (заявка «подготовить ПК»)
 
     status: Mapped[str] = mapped_column(String(16), index=True, default=BookingStatus.active.value)

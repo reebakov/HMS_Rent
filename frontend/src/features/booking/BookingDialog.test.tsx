@@ -158,7 +158,7 @@ describe('BookingDialog', () => {
     await waitForDepartments()
     await user.selectOptions(screen.getByLabelText(/Отдел/), '2')
     await fillReturnDate(user)
-    await user.type(screen.getByLabelText(/Для чего нужен/), 'Тесты')
+    await user.type(screen.getByLabelText(/Комментарий/), 'Тесты')
     await user.click(submitButton())
 
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce())
@@ -179,19 +179,31 @@ describe('BookingDialog', () => {
   it('Enter в поле формы отправляет бронь, пока форма невалидна — нет', async () => {
     const { onClose, user } = setup()
     await waitForDepartments()
-    const purpose = screen.getByLabelText(/Для чего нужен/)
-    await user.type(purpose, 'Тесты{Enter}')
+    const nick = screen.getByLabelText(/Ник/)
+    await user.type(nick, '{Enter}')
     expect(api.post).not.toHaveBeenCalled() // отдел не выбран
     await user.selectOptions(screen.getByLabelText(/Отдел/), '2')
-    await user.type(purpose, '{Enter}')
+    await user.type(nick, '{Enter}')
     expect(api.post).not.toHaveBeenCalled() // срок возврата не указан
     await fillReturnDate(user)
-    await user.type(purpose, '{Enter}')
+    await user.type(nick, '{Enter}')
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce())
-    expect(api.post).toHaveBeenCalledWith('/bookings', expect.objectContaining({ department_id: 2, purpose: 'Тесты' }))
+    expect(api.post).toHaveBeenCalledWith('/bookings', expect.objectContaining({ department_id: 2 }))
   })
 
-  it('пустое «для чего» уходит как undefined', async () => {
+  it('Enter в комментарии переносит строку, а не отправляет бронь; многострочный текст уходит целиком', async () => {
+    const { onClose, user } = setup()
+    await waitForDepartments()
+    await user.selectOptions(screen.getByLabelText(/Отдел/), '2')
+    await fillReturnDate(user)
+    await user.type(screen.getByLabelText(/Комментарий/), 'Нужен Docker{Enter}и Python')
+    expect(api.post).not.toHaveBeenCalled()
+    await user.click(submitButton())
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce())
+    expect(api.post).toHaveBeenCalledWith('/bookings', expect.objectContaining({ purpose: 'Нужен Docker\nи Python' }))
+  })
+
+  it('пустой комментарий уходит как undefined', async () => {
     const { user } = setup()
     await waitForDepartments()
     await user.selectOptions(screen.getByLabelText(/Отдел/), '1')
@@ -499,6 +511,16 @@ describe('BookingDialog: операционная система', () => {
     await user.click(submitButton())
     await waitFor(() => expect(api.post).toHaveBeenCalled())
     expect(vi.mocked(api.post).mock.calls[0][1]).toMatchObject({ os_label: 'Windows 11 26H2' })
+  })
+
+  it('комментарий стоит в самом низу формы, после остальных полей, включая ОС', async () => {
+    setupWithOs(OS)
+    await waitForDepartments()
+    await screen.findByRole('option', { name: 'Ubuntu 24.04' })
+    const comment = screen.getByLabelText(/Комментарий/)
+    for (const field of [screen.getByLabelText(/Ник/), screen.getByLabelText(/Планирую вернуть/), screen.getByLabelText(/Операционная система/)]) {
+      expect(field.compareDocumentPosition(comment) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    }
   })
 
   it('пустой список ОС — поля нет, бронь без ОС', async () => {

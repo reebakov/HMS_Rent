@@ -5,6 +5,7 @@ import { Dialog } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { DataState, FormError, QueryError } from '@/components/ui/data-state'
 import { Field, Input, Select, Textarea } from '@/components/ui/input'
+import { OrderCommentField } from '@/features/booking/OrderComment'
 import { OrderDepartmentField, initialOrderDepartment } from '@/features/booking/OrderDepartment'
 import { Tabs } from '@/components/ui/tabs'
 import { useSession } from '@/auth/AuthProvider'
@@ -31,7 +32,7 @@ export function BuildOrderDialog({ open, onClose }: { open: boolean; onClose: ()
   const [nick, setNick] = useState('')
   const [until, setUntil] = useState('')
   const [wantedBy, setWantedBy] = useState('')
-  const [purpose, setPurpose] = useState('')
+  const [comment, setComment] = useState('')
 
   useEffect(() => {
     if (!open) return
@@ -43,7 +44,7 @@ export function BuildOrderDialog({ open, onClose }: { open: boolean; onClose: ()
     setNick(session.user.username.split('@')[0])
     setUntil('')
     setWantedBy('')
-    setPurpose('')
+    setComment('')
     create.reset()
   }, [open])
 
@@ -73,7 +74,7 @@ export function BuildOrderDialog({ open, onClose }: { open: boolean; onClose: ()
         requester_nick: nick,
         expected_return_at: until,
         wanted_by: wantedBy || undefined,
-        purpose: purpose || undefined,
+        purpose: comment || undefined,
       })
       toast.success(`Заявка ${req.issue_key} на сборку отправлена — статус в «Моей аренде»`, {
         action: { label: 'Моя аренда', onClick: () => navigate('/my') },
@@ -150,12 +151,9 @@ export function BuildOrderDialog({ open, onClose }: { open: boolean; onClose: ()
               <Field label="Нужен к" hint={`Необязательно: не раньше ${formatDate(wantedMin)} (норматив сборки — 3 рабочих дня)`}>
                 <Input type="date" min={wantedMin} value={wantedBy} onChange={(e) => setWantedBy(e.target.value)} />
               </Field>
-              <Field label="Для чего нужен" hint="Необязательно">
-                <Input value={purpose} onChange={(e) => setPurpose(e.target.value)} placeholder="Новый проект, нагрузочные тесты…" />
-              </Field>
             </div>
-
             <QueryError query={departments} title="Не удалось загрузить отделы" />
+            <OrderCommentField value={comment} onChange={setComment} placeholder="Например: нужна вторая видеокарта, тихий корпус" />
             {create.error && <FormError>{create.error.message}</FormError>}
           </div>
         )}
