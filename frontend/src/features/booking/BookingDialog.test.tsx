@@ -34,7 +34,7 @@ function setup(onClose = vi.fn()) {
     if (path === '/departments') return departments
     throw new Error(`неожиданный GET ${path}`)
   })
-  renderWithProviders(<BookingDialog computer={computer} onClose={onClose} />)
+  renderWithProviders(<BookingDialog computers={[computer]} onClose={onClose} />)
   return { onClose, user: userEvent.setup() }
 }
 
@@ -54,7 +54,7 @@ describe('BookingDialog', () => {
     const user = userEvent.setup()
     vi.mocked(api.get).mockImplementation(async () => departments)
     failGetOnce(vi.mocked(api.get), '/departments')
-    renderWithProviders(<BookingDialog computer={computer} onClose={vi.fn()} />)
+    renderWithProviders(<BookingDialog computers={[computer]} onClose={vi.fn()} />)
     expect(await screen.findByText('Не удалось загрузить отделы')).toBeInTheDocument()
     expect(screen.getByText('Сервер недоступен')).toBeInTheDocument()
     expect(screen.queryByRole('option', { name: 'Аналитика' })).not.toBeInTheDocument()
@@ -73,7 +73,7 @@ describe('BookingDialog', () => {
   })
 
   it('ничего не рисует без выбранного компьютера', () => {
-    renderWithProviders(<BookingDialog computer={null} onClose={() => undefined} />)
+    renderWithProviders(<BookingDialog computers={[]} onClose={() => undefined} />)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
@@ -259,6 +259,92 @@ describe('BookingDialog', () => {
     await user.click(screen.getByRole('button', { name: 'Отмена' }))
     expect(onClose).toHaveBeenCalledOnce()
     expect(api.post).not.toHaveBeenCalled()
+  })
+})
+
+describe('BookingDialog: несколько ПК', () => {
+  const pcs = [computer, makeComputer({ id: 43, name: 'PC-043' }), makeComputer({ id: 44, name: 'PC-044' })]
+  beforeEach(() => {
+    vi.mocked(api.post).mockReset()
+    vi.mocked(toast.success).mockClear()
+  })
+
+  const booked = (id: number, name: string) => ({ ...bookingResponse, id, order_number: id, computer: { id, name } })
+
+  function setupMany(onClose = vi.fn(), onBooked = vi.fn()) {
+    session = makeSession({ role: 'admin' })
+    vi.mocked(api.get).mockImplementation(async (path: string) => {
+      if (path === '/departments') return departments
+      throw new Error(`неожиданный GET ${path}`)
+    })
+    renderWithProviders(<BookingDialog computers={pcs} onClose={onClose} onBooked={onBooked} />)
+    return { onClose, onBooked, user: userEvent.setup() }
+  }
+
+  async function fillAndSubmit(user: ReturnType<typeof userEvent.setup>) {
+    await waitForDepartments()
+    await user.selectOptions(screen.getByLabelText(/Отдел/), '2')
+    await fillReturnDate(user)
+    await user.type(screen.getByLabelText(/Комментарий/), 'Нужен Docker')
+    await user.click(screen.getByRole('button', { name: 'Забронировать все' }))
+  }
+
+  it('показывает число и имена ПК; отправляет одну пачку с общими полями', async () => {
+    vi.mocked(api.post).mockResolvedValue({ created: pcs.map((c) => booked(c.id, c.name)), failed: [] })
+    const { onClose, onBooked, user } = setupMany()
+    expect(screen.getByRole('dialog', { name: 'Бронирование: 3 ПК' })).toBeInTheDocument()
+    for (const c of pcs) expect(screen.getByText(c.name)).toBeInTheDocument()
+    await fillAndSubmit(user)
+
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce())
+    expect(api.post).toHaveBeenCalledOnce()
+    expect(api.post).toHaveBeenCalledWith('/bookings/batch', {
+      computer_ids: [42, 43, 44], department_id: 2, requester_nick: 'i.ivanov', comment: 'Нужен Docker', expected_return_at: '2099-12-31',
+    })
+    expect(toast.success).toHaveBeenCalledWith('Забронировано ПК: 3 из 3', expect.objectContaining({ action: expect.objectContaining({ label: 'Моя аренда' }) }))
+    expect(onBooked).toHaveBeenCalledOnce()
+    expect(localStorage.getItem('hmsrent:last-department')).toBe('2')
+  })
+
+  it('часть ПК не забронирована: окно остаётся с итогом — что вышло, что нет и почему', async () => {
+    vi.mocked(api.post).mockResolvedValue({
+      created: [booked(42, 'PC-042')],
+      failed: [{ computer_id: 43, name: 'PC-043', reason: 'PC-043 уже занят или недоступен' }, { computer_id: 999, name: null, reason: 'Компьютер не найден' }],
+    })
+    const { onClose, onBooked, user } = setupMany()
+    await fillAndSubmit(user)
+
+    expect(await screen.findByText('Забронировано: 1')).toBeInTheDocument()
+    expect(screen.getByText(/PC-042 \(заказ №42\)/)).toBeInTheDocument()
+    expect(screen.getByText('Не удалось забронировать: 2')).toBeInTheDocument()
+    expect(screen.getByText('PC-043')).toBeInTheDocument()
+    expect(screen.getByText(/уже занят или недоступен/)).toBeInTheDocument()
+    expect(screen.getByText('ПК №999')).toBeInTheDocument() // имени нет — показываем номер
+    expect(onBooked).toHaveBeenCalledOnce() // выбор в каталоге сбрасывается: часть уже забронирована
+    expect(onClose).not.toHaveBeenCalled()
+    expect(screen.queryByRole('button', { name: 'Забронировать все' })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Готово' }))
+    expect(onClose).toHaveBeenCalledOnce()
+  })
+
+  it('не забронирован ни один: итог с причинами, выбор не сбрасывается, тоста об успехе нет', async () => {
+    vi.mocked(api.post).mockResolvedValue({ created: [], failed: pcs.map((c) => ({ computer_id: c.id, name: c.name, reason: 'занят' })) })
+    const { onBooked, user } = setupMany()
+    await fillAndSubmit(user)
+    expect(await screen.findByText('Не удалось забронировать: 3')).toBeInTheDocument()
+    expect(screen.queryByText(/^Забронировано:/)).not.toBeInTheDocument()
+    expect(onBooked).not.toHaveBeenCalled()
+    expect(toast.success).not.toHaveBeenCalled()
+  })
+
+  it('ошибка общих полей (400/403/422) показывается в форме, окно остаётся открытым', async () => {
+    vi.mocked(api.post).mockRejectedValue(new ApiError(400, 'Такой ОС нет в списке — обновите страницу'))
+    const { onClose, onBooked, user } = setupMany()
+    await fillAndSubmit(user)
+    expect(await screen.findByText('Такой ОС нет в списке — обновите страницу')).toBeInTheDocument()
+    expect(onClose).not.toHaveBeenCalled()
+    expect(onBooked).not.toHaveBeenCalled()
   })
 })
 
@@ -495,7 +581,7 @@ describe('BookingDialog: операционная система', () => {
       if (path === '/catalog/order-options') return { os, builds: [] }
       throw new Error(`неожиданный GET ${path}`)
     })
-    renderWithProviders(<BookingDialog computer={computer} onClose={vi.fn()} />)
+    renderWithProviders(<BookingDialog computers={[computer]} onClose={vi.fn()} />)
     return userEvent.setup()
   }
 

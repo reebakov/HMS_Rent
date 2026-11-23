@@ -10,34 +10,69 @@ import { TierBadge } from '@/components/ui/badge'
 import { SpecGrid } from '@/features/catalog/SpecGrid'
 import { TermLimitNote, termLimit, toastTerm } from '@/features/booking/TermLimit'
 import { useSession } from '@/auth/AuthProvider'
-import { useCreateBooking, useDepartments, useExtendBooking, useExtendVm, useOrderOptions } from '@/lib/queries'
+import { useCreateBooking, useCreateBookingBatch, useDepartments, useExtendBooking, useExtendVm, useOrderOptions } from '@/lib/queries'
 import { LAST_DEPARTMENT_KEY, safeStorage } from '@/lib/storage'
-import type { Computer } from '@/lib/types'
+import type { BookingBatchOut, Computer } from '@/lib/types'
 import { addDays, formatDate, todayLocal } from '@/lib/utils'
 
-export function BookingDialog({ computer, onClose }: { computer: Computer | null; onClose: () => void }) {
+/** Результат брони пачки: что забронировано и что нет (и почему); показывается вместо формы, если часть ПК не вышла */
+function BatchResult({ result }: { result: BookingBatchOut }) {
+  return (
+    <div className="space-y-4">
+      {result.created.length > 0 && (
+        <div>
+          <p className="text-sm font-medium">Забронировано: {result.created.length}</p>
+          <p className="mt-1 text-[13px] text-muted-foreground">
+            {result.created.map((b) => `${b.computer.name} (заказ №${b.order_number})`).join(', ')}
+          </p>
+        </div>
+      )}
+      <div>
+        <p className="text-sm font-medium text-danger">Не удалось забронировать: {result.failed.length}</p>
+        <ul className="mt-1 space-y-1 text-[13px]">
+          {result.failed.map((f) => (
+            <li key={f.computer_id}>
+              <span className="font-medium">{f.name ?? `ПК №${f.computer_id}`}</span>
+              <span className="text-muted-foreground"> — {f.reason}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  )
+}
+
+/** Бронь одного ПК или, если выбрано несколько, пачки с общими полями (отдел, ник, срок, ОС, комментарий) */
+export function BookingDialog({ computers, onClose, onBooked }: { computers: Computer[]; onClose: () => void; onBooked?: () => void }) {
   const session = useSession()
   const navigate = useNavigate()
   const departments = useDepartments()
   const create = useCreateBooking()
-  const osList = useOrderOptions(!!computer).data?.os ?? []
+  const createBatch = useCreateBookingBatch()
+  const open = computers.length > 0
+  const many = computers.length > 1
+  const osList = useOrderOptions(open).data?.os ?? []
 
   const [departmentId, setDepartmentId] = useState('')
   const [nick, setNick] = useState('')
   const [until, setUntil] = useState('')
   const [comment, setComment] = useState('')
   const [os, setOs] = useState('')
+  const [result, setResult] = useState<BookingBatchOut | null>(null)
 
   // при каждом открытии — подставляем данные из рабочего аккаунта
+  const key = computers.map((c) => c.id).join(',')
   useEffect(() => {
-    if (!computer) return
+    if (!open) return
     setDepartmentId(initialOrderDepartment(session))
     setNick(session.user.username.split('@')[0])
     setUntil('')
     setComment('')
     setOs('')
+    setResult(null)
     create.reset()
-  }, [computer?.id])
+    createBatch.reset()
+  }, [key])
 
   const knownDepartment = departments.data?.some((d) => String(d.id) === departmentId)
   // ISO-даты сравниваются строками; прошлую дату можно впечатать вручную в обход min
@@ -47,56 +82,93 @@ export function BookingDialog({ computer, onClose }: { computer: Computer | null
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
-    if (!computer || !canBook) return
+    if (!open || !canBook || result) return
+    const fields = {
+      department_id: Number(departmentId),
+      requester_nick: nick,
+      comment: comment || undefined,
+      expected_return_at: until,
+      os_label: os || undefined,
+    }
+    const toMyRentals = { label: 'Моя аренда', onClick: () => navigate('/my') }
     try {
-      const booking = await create.mutateAsync({
-        computer_id: computer.id,
-        department_id: Number(departmentId),
-        requester_nick: nick,
-        comment: comment || undefined,
-        expected_return_at: until,
-        os_label: os || undefined,
-      })
+      if (!many) {
+        const booking = await create.mutateAsync({ computer_id: computers[0].id, ...fields })
+        safeStorage.set(LAST_DEPARTMENT_KEY, departmentId)
+        toastTerm(`${booking.computer.name} закреплён за отделом «${booking.department.name}» · заказ №${booking.order_number}`, booking, {
+          action: toMyRentals,
+        })
+        onBooked?.()
+        onClose()
+        return
+      }
+      const out = await createBatch.mutateAsync({ computer_ids: computers.map((c) => c.id), ...fields })
       safeStorage.set(LAST_DEPARTMENT_KEY, departmentId)
-      toastTerm(`${booking.computer.name} закреплён за отделом «${booking.department.name}» · заказ №${booking.order_number}`, booking, {
-        action: { label: 'Моя аренда', onClick: () => navigate('/my') },
-      })
-      onClose()
+      if (out.created.length) {
+        toastTerm(`Забронировано ПК: ${out.created.length} из ${computers.length}`, out.created[0], { action: toMyRentals })
+        onBooked?.()
+      }
+      if (out.failed.length) setResult(out)
+      else onClose()
     } catch {
       /* ошибка показывается в форме */
     }
   }
 
+  const pending = create.isPending || createBatch.isPending
+  const error = create.error ?? createBatch.error
 
   return (
     <Dialog
-      open={!!computer}
-      onOpenChange={(open) => !open && onClose()}
-      title={computer ? `Бронирование ${computer.name}` : ''}
-      description="Компьютер будет закреплён за вашим отделом. Вернуть его можно в разделе «Моя аренда»."
+      open={open}
+      onOpenChange={(isOpen) => !isOpen && onClose()}
+      title={many ? `Бронирование: ${computers.length} ПК` : open ? `Бронирование ${computers[0].name}` : ''}
+      description={
+        many
+          ? 'Каждый компьютер получит свой заказ, все они закрепятся за вашим отделом. Вернуть их можно в разделе «Моя аренда».'
+          : 'Компьютер будет закреплён за вашим отделом. Вернуть его можно в разделе «Моя аренда».'
+      }
       className="max-w-xl"
-      onSubmit={submit}
+      onSubmit={result ? undefined : submit}
       footer={
-        <>
-          <Button variant="outline" onClick={onClose}>
-            Отмена
-          </Button>
-          <Button type="submit" loading={create.isPending} disabled={!canBook}>
-            Забронировать
-          </Button>
-        </>
+        result ? (
+          <Button onClick={onClose}>Готово</Button>
+        ) : (
+          <>
+            <Button variant="outline" onClick={onClose}>
+              Отмена
+            </Button>
+            <Button type="submit" loading={pending} disabled={!canBook}>
+              {many ? 'Забронировать все' : 'Забронировать'}
+            </Button>
+          </>
+        )
       }
     >
-      {computer && (
+      {open && result && <BatchResult result={result} />}
+      {open && !result && (
         <div className="space-y-5">
-          <div className="rounded-xl border bg-muted/40 p-4">
-            <div className="mb-3 flex items-center gap-2">
-              <span className="font-semibold">{computer.name}</span>
-              <TierBadge tier={computer.tier} />
-              {computer.location && <span className="ml-auto text-xs text-muted-foreground">{computer.location}</span>}
+          {many ? (
+            <div className="rounded-xl border bg-muted/40 p-4">
+              <ul className="flex flex-wrap gap-2">
+                {computers.map((c) => (
+                  <li key={c.id} className="flex items-center gap-1.5 rounded-lg border bg-card px-2.5 py-1 text-[13px] font-medium">
+                    {c.name}
+                    <TierBadge tier={c.tier} />
+                  </li>
+                ))}
+              </ul>
             </div>
-            <SpecGrid computer={computer} className="xl:grid-cols-2" />
-          </div>
+          ) : (
+            <div className="rounded-xl border bg-muted/40 p-4">
+              <div className="mb-3 flex items-center gap-2">
+                <span className="font-semibold">{computers[0].name}</span>
+                <TierBadge tier={computers[0].tier} />
+                {computers[0].location && <span className="ml-auto text-xs text-muted-foreground">{computers[0].location}</span>}
+              </div>
+              <SpecGrid computer={computers[0]} className="xl:grid-cols-2" />
+            </div>
+          )}
 
           <div className="grid gap-4 sm:grid-cols-2">
             <OrderDepartmentField session={session} value={departmentId} onChange={setDepartmentId} departments={departments} />
@@ -127,7 +199,7 @@ export function BookingDialog({ computer, onClose }: { computer: Computer | null
 
           <OrderCommentField value={comment} onChange={setComment} placeholder="Например: нужны Docker и Python 3.12, диск разбить на два раздела" />
 
-          {create.error && <FormError>{create.error.message}</FormError>}
+          {error && <FormError>{error.message}</FormError>}
         </div>
       )}
     </Dialog>

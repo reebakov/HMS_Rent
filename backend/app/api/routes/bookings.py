@@ -2,7 +2,15 @@ from fastapi import APIRouter, BackgroundTasks, status
 
 from app.api.deps import DB, CurrentUser
 from app.models import Booking, BookingStatus
-from app.schemas.booking import BookingCreate, BookingExtend, BookingOut, BookingReturn, ExternalRentalOut
+from app.schemas.booking import (
+    BookingBatchCreate,
+    BookingBatchOut,
+    BookingCreate,
+    BookingExtend,
+    BookingOut,
+    BookingReturn,
+    ExternalRentalOut,
+)
 from app.services import bookings as service
 
 router = APIRouter(prefix="/bookings", tags=["bookings"])
@@ -14,6 +22,17 @@ async def create_booking(data: BookingCreate, user: CurrentUser, session: DB, ta
     tasks.add_task(service.push_to_insight)
     tasks.add_task(service.create_prepare_request, booking.id, user.id)
     return booking
+
+
+@router.post("/batch", response_model=BookingBatchOut, status_code=status.HTTP_201_CREATED)
+async def create_bookings(data: BookingBatchCreate, user: CurrentUser, session: DB, tasks: BackgroundTasks) -> BookingBatchOut:
+    """Бронь нескольких ПК сразу: недоступные возвращаются в `failed`, остальные бронируются (даже если не получилось ни одного — 201 и пустой `created`)."""
+    created, failed = await service.create_bookings(session, user, data)
+    if created:
+        tasks.add_task(service.push_to_insight)
+    for booking in created:
+        tasks.add_task(service.create_prepare_request, booking.id, user.id)
+    return BookingBatchOut(created=[BookingOut.model_validate(b) for b in created], failed=failed)
 
 
 @router.get("/my", response_model=list[BookingOut])
