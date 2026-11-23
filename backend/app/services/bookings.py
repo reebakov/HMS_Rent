@@ -13,7 +13,14 @@ from app.integrations.insight.factory import create_insight_source, get_mapping
 from app.integrations.insight.mapping import ComputerData, map_object
 from app.integrations.notify import notify
 from app.models import Booking, BookingStatus, Computer, ComputerStatus, EventType, User
-from app.schemas.booking import BookingCreate, BookingExtend, ExternalRentalOut
+from app.schemas.booking import (
+    BookingBatchCreate,
+    BookingCreate,
+    BookingExtend,
+    BookingFailure,
+    BookingFields,
+    ExternalRentalOut,
+)
 from app.services import departments, overdue, runtime, service_requests, term_limit
 from app.services.access import ensure_access, ensure_external_rental, mine_or_team
 from app.services.catalog import natural_key
@@ -59,6 +66,37 @@ async def _fresh_from_insight(comp: Computer) -> ComputerData | None:
             await source.close()
 
 
+async def _check_order_fields(session: AsyncSession, user: User, data: BookingFields):
+    """Общие поля заказа: отдел, ОС из списка, срок. Возвращает отдел, срок с учётом лимита и признак «дольше лимита»."""
+    dept = await departments.for_order(session, user, data.department_id)
+    if data.os_label and data.os_label not in (await runtime.load(session)).pc_os_list:
+        raise DomainError("Такой ОС нет в списке — обновите страницу")
+    until, longer = term_limit.plan(user, data.expected_return_at)
+    return dept, until, longer
+
+
+async def create_bookings(session: AsyncSession, user: User, data: BookingBatchCreate) -> tuple[list[Booking], list[BookingFailure]]:
+    """Бронь нескольких ПК: каждый бронируется отдельно (своя бронь, свой номер заказа), недоступные не мешают остальным.
+
+    Ошибка общих полей (отдел, ОС, срок) отклоняет всю пачку сразу; ошибка по конкретному ПК попадает в `failed`.
+    """
+    await _check_order_fields(session, user, data)
+    shared = data.model_dump(exclude={"computer_ids"})
+    created: list[Booking] = []
+    failed: list[tuple[int, str]] = []
+    for computer_id in data.computer_ids:
+        try:
+            created.append(await create_booking(session, user, BookingCreate(computer_id=computer_id, **shared)))
+        except DomainError as exc:
+            await session.commit()  # отпускаем блокировку ПК, на котором остановились
+            await session.refresh(user)  # откат внутри create_booking (конфликт индекса) сбрасывает состояние объектов
+            failed.append((computer_id, exc.message))
+    names = dict((await session.execute(
+        select(Computer.id, Computer.name).where(Computer.id.in_([cid for cid, _ in failed]))
+    )).tuples().all()) if failed else {}
+    return created, [BookingFailure(computer_id=cid, name=names.get(cid), reason=reason) for cid, reason in failed]
+
+
 async def create_booking(session: AsyncSession, user: User, data: BookingCreate) -> Booking:
     # Insight отвечает до 30 с, поэтому его перепроверяем ДО блокировки строки: иначе все, кто хочет этот ПК (и
     # синхронизация), ждали бы чужой сетевой запрос. Обычное чтение строки не блокирует; статус проверяется заново
@@ -83,10 +121,7 @@ async def create_booking(session: AsyncSession, user: User, data: BookingCreate)
         comp.insight_status, comp.status = fresh.insight_status, fresh_status
         await session.commit()
         raise Conflict(f"{comp.name} уже занят в Insight (статус «{fresh.insight_status}»)")
-    dept = await departments.for_order(session, user, data.department_id)
-    if data.os_label and data.os_label not in (await runtime.load(session)).pc_os_list:
-        raise DomainError("Такой ОС нет в списке — обновите страницу")
-    until, longer = term_limit.plan(user, data.expected_return_at)
+    dept, until, longer = await _check_order_fields(session, user, data)
 
     order_number = await next_order_number(session)  # берём номер в последнюю очередь, чтобы не плодить пропуски
     booking = Booking(

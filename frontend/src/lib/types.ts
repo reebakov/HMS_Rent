@@ -279,13 +279,32 @@ export interface ExecutorBuildIssue extends ExecutorResult {
   pool_id: number
 }
 
-export interface BookingCreate {
-  computer_id: number
+interface BookingFields {
   department_id: number
   requester_nick: string
   comment?: string
   expected_return_at: string
   os_label?: string
+}
+
+export interface BookingCreate extends BookingFields {
+  computer_id: number
+}
+
+/** Бронь нескольких ПК с общими полями (POST /bookings/batch) */
+export interface BookingBatchCreate extends BookingFields {
+  computer_ids: number[]
+}
+
+export interface BookingFailure {
+  computer_id: number
+  name: string | null
+  reason: string
+}
+
+export interface BookingBatchOut {
+  created: Booking[]
+  failed: BookingFailure[]
 }
 
 /** Что можно выбрать при заказе физического ПК (Админка → «Настройки») */

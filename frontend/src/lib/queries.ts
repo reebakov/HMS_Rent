@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from './api'
 import type {
-  Booking, BookingCreate, BookingExtend, Computer, ComputerDetail, ComputerHistory, Department, DepartmentUsage,
+  Booking, BookingBatchCreate, BookingBatchOut, BookingCreate, BookingExtend, Computer, ComputerDetail, ComputerHistory, Department, DepartmentUsage,
   AdminUserRow, AppSettings, AuthConfig, InventoryPage, InventoryRow, Pool, PoolAssignResult, Stats, SyncInfo, SyncRun,
   Tier, TierSummary, Vm, VmCreate, VmOptions, ServiceRequest, OverdueItem, SyncRunDetails, EventPage, ExtensionOut, RequestDetail, VsphereCheck, TermRequestOut, OrderOptions, BuildCreate,
   ClusterCapacity, IdleServers, VmNumbers, NotificationList, ExecutorBuild, ExecutorBuildIssue, ExternalRental, NormInfo, PoolShort, ExecutorDiagnostic, ExecutorOrder, ExecutorProblem, ExecutorReject, ExecutorResult, ExecutorVm, ExecutorVmReject, ProblemTransition, Replacement,
@@ -81,6 +81,14 @@ export function useCreateBooking() {
   const invalidate = useInvalidateAll()
   return useMutation({
     mutationFn: (data: BookingCreate) => api.post<Booking>('/bookings', data),
+    onSettled: invalidate,
+  })
+}
+
+export function useCreateBookingBatch() {
+  const invalidate = useInvalidateAll()
+  return useMutation({
+    mutationFn: (data: BookingBatchCreate) => api.post<BookingBatchOut>('/bookings/batch', data),
     onSettled: invalidate,
   })
 }

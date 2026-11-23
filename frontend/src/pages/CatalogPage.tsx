@@ -1,5 +1,7 @@
 import { useState } from 'react'
+import { ListChecks } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
+import { Button } from '@/components/ui/button'
 import { PageHeader } from '@/components/ui/card'
 import { SearchInput, Select } from '@/components/ui/input'
 import { CategoryCards } from '@/features/catalog/CategoryCards'
@@ -12,7 +14,7 @@ import { ViewToggle, useViewMode } from '@/components/ui/view-toggle'
 import { useSession } from '@/auth/AuthProvider'
 import { useDebouncedSearch } from '@/lib/hooks'
 import { useCatalogSummary, useComputers, useSdConfig, type ComputerFilters } from '@/lib/queries'
-import { TIERS, TIER_ORDER } from '@/lib/dictionaries'
+import { BOOKING_BATCH_LIMIT, TIERS, TIER_ORDER } from '@/lib/dictionaries'
 import type { Computer, Tier } from '@/lib/types'
 import { plural } from '@/lib/utils'
 
@@ -45,8 +47,19 @@ export function CatalogPage() {
   const [buildOpen, setBuildOpen] = useState(false)
   const sdEnabled = useSdConfig().data?.enabled // сборка уходит заявкой в Service Desk
   const [openedId, setOpenedId] = useState<number | null>(null)
-  const [booking, setBooking] = useState<Computer | null>(null)
+  const [booking, setBooking] = useState<Computer[]>([]) // что бронируем сейчас: один ПК или выбранные
+  const [selecting, setSelecting] = useState(false)
+  const [selected, setSelected] = useState<Computer[]>([])
   const [search, setSearch] = useState(filters.q ?? '')
+
+  const toggleSelected = (c: Computer) =>
+    setSelected((prev) =>
+      prev.some((x) => x.id === c.id) ? prev.filter((x) => x.id !== c.id) : prev.length < BOOKING_BATCH_LIMIT ? [...prev, c] : prev,
+    )
+  const stopSelecting = () => {
+    setSelecting(false)
+    setSelected([])
+  }
 
   const update = (patch: Record<string, string | undefined>) =>
     setParams(
@@ -117,6 +130,10 @@ export function CatalogPage() {
               <option value="integrated">Встроенная</option>
             </Select>
           )}
+          <Button variant={selecting ? 'primary' : 'outline'} aria-pressed={selecting} onClick={() => (selecting ? stopSelecting() : setSelecting(true))}>
+            <ListChecks className="h-4 w-4" />
+            Выбрать несколько
+          </Button>
           <ViewToggle value={view} onChange={setView} />
         </div>
       </div>
@@ -126,7 +143,8 @@ export function CatalogPage() {
           query={computers}
           compact={view === 'compact'}
           onOpen={setOpenedId}
-          onBook={setBooking}
+          onBook={(c) => setBooking([c])}
+          selection={selecting ? { ids: new Set(selected.map((x) => x.id)), limit: BOOKING_BATCH_LIMIT, onToggle: toggleSelected } : undefined}
           onReset={() => {
             setSearch('')
             setParams(new URLSearchParams({ tier }), { replace: true })
@@ -139,10 +157,25 @@ export function CatalogPage() {
         onClose={() => setOpenedId(null)}
         onBook={(c) => {
           setOpenedId(null)
-          setBooking(c)
+          setBooking([c])
         }}
       />
-      <BookingDialog computer={booking} onClose={() => setBooking(null)} />
+      <BookingDialog computers={booking} onClose={() => setBooking([])} onBooked={stopSelecting} />
+      {selecting && (
+        <div role="region" aria-label="Выбранные компьютеры" className="fixed inset-x-0 bottom-0 z-30 border-t bg-card/95 px-4 py-3 shadow-lift backdrop-blur lg:left-64 lg:px-8">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-3">
+            <p className="mr-auto text-sm">
+              Выбрано: <span className="font-semibold">{selected.length}</span> из {BOOKING_BATCH_LIMIT}
+            </p>
+            <Button variant="ghost" onClick={stopSelecting}>
+              Отмена
+            </Button>
+            <Button disabled={selected.length === 0} onClick={() => setBooking(selected)}>
+              Забронировать выбранные
+            </Button>
+          </div>
+        </div>
+      )}
       <VmBuilderDialog open={vmOpen} onClose={() => setVmOpen(false)} />
       <BuildOrderDialog open={buildOpen} onClose={() => setBuildOpen(false)} />
     </>

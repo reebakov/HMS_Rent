@@ -2,18 +2,46 @@ from datetime import date, datetime
 from ipaddress import IPv4Address
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app.schemas.common import ComputerShort, DepartmentShort, InputModel, ORMModel, ReturnDate, UserShort
 
+BOOKING_BATCH_LIMIT = 10  # сколько ПК можно забронировать за раз; то же число — BOOKING_BATCH_LIMIT в frontend/src/lib/dictionaries.ts
 
-class BookingCreate(InputModel):
-    computer_id: int
+
+class BookingFields(InputModel):
+    """Поля заказа, общие для брони одного ПК и пачки."""
+
     department_id: int | None = None  # админ может указать любой отдел, остальным — свой
     requester_nick: str = Field(min_length=1, max_length=128)
     comment: str | None = Field(default=None, max_length=2000)
     expected_return_at: ReturnDate
     os_label: str | None = Field(default=None, max_length=64)  # из списка ОС в «Настройках»
+
+
+class BookingCreate(BookingFields):
+    computer_id: int
+
+
+class BookingBatchCreate(BookingFields):
+    """Бронь нескольких ПК с общими полями: по каждому создаётся своя бронь со своим номером заказа."""
+
+    computer_ids: list[int] = Field(min_length=1, max_length=BOOKING_BATCH_LIMIT)
+
+    @field_validator("computer_ids")
+    @classmethod
+    def _unique(cls, ids: list[int]) -> list[int]:
+        if len(set(ids)) != len(ids):
+            raise ValueError("Один и тот же компьютер указан дважды")
+        return ids
+
+
+class BookingFailure(BaseModel):
+    """ПК из пачки, который не удалось забронировать (например, его только что заняли)."""
+
+    computer_id: int
+    name: str | None
+    reason: str
 
 
 class BookingReturn(InputModel):
@@ -47,6 +75,11 @@ class BookingOut(ORMModel):
     connection_method: str | None
     connection_login: str | None
     prepared_at: datetime | None
+
+
+class BookingBatchOut(BaseModel):
+    created: list[BookingOut]
+    failed: list[BookingFailure]
 
 
 class ExternalRentalOut(ORMModel):
@@ -210,3 +243,4 @@ class ExecutorBuildIssue(ExecutorResult):
 
     computer_name: str = Field(min_length=1, max_length=128)
     pool_id: int
+

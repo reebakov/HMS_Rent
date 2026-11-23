@@ -27,7 +27,7 @@ from app.models import (
     ServiceRequest,
     UserRole,
 )
-from app.schemas.booking import BookingCreate, BookingExtend
+from app.schemas.booking import BookingBatchCreate, BookingCreate, BookingExtend
 from app.services import bookings, executor, runtime, service_requests
 from app.services.runtime import RuntimeConfig
 from tests.sync_fakes import add_booking
@@ -104,6 +104,77 @@ async def test_create_booking_success(session, env):
     [ev] = await events_of(env.comp.id, EventType.booked)
     assert (ev.booking_id, ev.actor_id) == (b.id, env.user.id)
     assert (ev.from_status, ev.to_status) == (ComputerStatus.available, ComputerStatus.booked)
+
+
+# ---------- create_bookings: пачка ----------
+
+def batch(comps, dept, **kw) -> BookingBatchCreate:
+    kw.setdefault("requester_nick", "ivan")
+    kw.setdefault("expected_return_at", clock.today())
+    return BookingBatchCreate(computer_ids=[c.id for c in comps], department_id=dept.id, **kw)
+
+
+async def test_batch_books_every_computer_with_its_own_order(session, env, make_computer):
+    comps = [env.comp, await make_computer(pool=env.pool, insight_status="Свободен"),
+             await make_computer(pool=env.pool, insight_status="Свободен")]
+    created, failed = await bookings.create_bookings(session, env.user, batch(comps, env.dept, comment="Нужен Docker"))
+
+    assert failed == []
+    assert [b.computer_id for b in created] == [c.id for c in comps]
+    assert len({b.order_number for b in created}) == 3  # у каждой брони свой номер заказа
+    assert {b.comment for b in created} == {"Нужен Docker"}
+    for comp in comps:
+        assert (await db_get(Computer, comp.id)).status == ComputerStatus.booked
+
+
+async def test_batch_skips_unavailable_and_reports_them(session, env, make_computer, make_pool):
+    taken = await make_computer("A-taken", pool=env.pool, status=ComputerStatus.booked.value)
+    hidden = await make_computer("A-hidden", pool=await make_pool("Draft", is_published=False), insight_status="Свободен")
+    free = await make_computer("A-free", pool=env.pool, insight_status="Свободен")
+    req = BookingBatchCreate(computer_ids=[taken.id, 9999, hidden.id, free.id], department_id=env.dept.id,
+                             requester_nick="ivan", expected_return_at=clock.today())
+    created, failed = await bookings.create_bookings(session, env.user, req)
+
+    assert [b.computer_id for b in created] == [free.id]  # недоступные не мешают остальным
+    assert [(f.computer_id, f.name) for f in failed] == [(taken.id, "A-taken"), (9999, None), (hidden.id, "A-hidden")]
+    assert "занят" in failed[0].reason and failed[1].reason == "Компьютер не найден"
+    assert (await db_get(Computer, taken.id)).status == ComputerStatus.booked
+    assert (await db_get(Computer, free.id)).status == ComputerStatus.booked
+
+
+async def test_batch_with_nothing_bookable_creates_nothing(session, env):
+    taken = env.comp
+    taken.status = ComputerStatus.booked.value
+    await session.commit()
+    created, failed = await bookings.create_bookings(session, env.user, batch([taken], env.dept))
+    assert created == [] and [f.computer_id for f in failed] == [taken.id]
+
+
+@pytest.mark.parametrize("override, message", [
+    ({"os_label": "Нет такой ОС"}, "Такой ОС нет в списке"),
+    ({"department_id": 9999}, "Заказ оформляется на ваш отдел"),  # чужой отдел обычному сотруднику нельзя
+])
+async def test_batch_with_invalid_shared_fields_is_rejected_as_a_whole(session, env, make_computer, override, message):
+    comps = [env.comp, await make_computer(pool=env.pool, insight_status="Свободен")]
+    req = batch(comps, env.dept)
+    req = req.model_copy(update=override)
+    with pytest.raises(DomainError, match=message):
+        await bookings.create_bookings(session, env.user, req)
+    assert await session.scalar(select(func.count()).select_from(Booking)) == 0
+
+
+async def test_batch_keeps_working_after_a_failed_computer(session, env, make_computer):
+    """После отказа по ПК сессия и пользователь пригодны для следующих ПК (блокировка отпущена)."""
+    gone = await make_computer("A-gone", pool=env.pool, status=ComputerStatus.booked.value)
+    free = [await make_computer(pool=env.pool, insight_status="Свободен") for _ in range(2)]
+    created, failed = await bookings.create_bookings(session, env.user, batch([gone, *free], env.dept))
+    assert len(created) == 2 and len(failed) == 1
+
+
+@pytest.mark.parametrize("ids", [[], list(range(1, 12)), [1, 1]])
+def test_batch_schema_limits_ids(ids):
+    with pytest.raises(ValueError):
+        BookingBatchCreate(computer_ids=ids, requester_nick="ivan", expected_return_at=clock.today())
 
 
 async def test_create_booking_notifies(session, env, notify_mock):

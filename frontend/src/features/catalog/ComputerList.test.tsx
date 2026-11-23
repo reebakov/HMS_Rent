@@ -67,4 +67,30 @@ describe('ComputerList', () => {
     await userEvent.click(screen.getAllByRole('button', { name: 'Забронировать' })[0])
     expect(onBook).toHaveBeenCalledWith(computers[0])
   })
+
+  describe.each([['карточки', false], ['компактный режим', true]])('режим выбора: %s', (_, compact) => {
+    const selection = (ids: number[], onToggle = vi.fn(), limit = 2) => ({ ids: new Set(ids), limit, onToggle })
+
+    it('у каждого ПК отметка; «Забронировать» у строк скрыта; отметка зовёт onToggle', async () => {
+      const onToggle = vi.fn()
+      render(<ComputerList query={stubQuery({ data: computers })} compact={compact} onOpen={noop} onBook={noop} onReset={noop} selection={selection([1], onToggle)} />)
+      expect(screen.getByRole('checkbox', { name: 'Выбрать PC-001' })).toBeChecked()
+      expect(screen.getByRole('checkbox', { name: 'Выбрать PC-002' })).not.toBeChecked()
+      expect(screen.queryByRole('button', { name: /Забронировать/ })).not.toBeInTheDocument()
+      await userEvent.click(screen.getByRole('checkbox', { name: 'Выбрать PC-002' }))
+      expect(onToggle).toHaveBeenCalledWith(computers[1])
+    })
+
+    it('при достигнутом пределе неотмеченные недоступны, отмеченные можно снять', () => {
+      render(<ComputerList query={stubQuery({ data: computers })} compact={compact} onOpen={noop} onBook={noop} onReset={noop} selection={selection([1], vi.fn(), 1)} />)
+      expect(screen.getByRole('checkbox', { name: 'Выбрать PC-002' })).toBeDisabled()
+      expect(screen.getByRole('checkbox', { name: 'Выбрать PC-001' })).toBeEnabled()
+    })
+
+    it('без режима выбора отметок нет, а «Забронировать» есть', () => {
+      render(<ComputerList query={stubQuery({ data: computers })} compact={compact} onOpen={noop} onBook={noop} onReset={noop} />)
+      expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+      expect(screen.getAllByRole('button', { name: /Забронировать/ })).toHaveLength(2)
+    })
+  })
 })

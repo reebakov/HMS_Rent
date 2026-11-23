@@ -194,6 +194,28 @@ async def test_executors_department_sees_all_published_pools_in_catalog_and_can_
     assert r.status_code == 201, r.text
 
 
+async def test_batch_booking_endpoint_returns_created_and_failed(client, login, make_user, world, make_department, api, make_computer):
+    emp = await make_user("batcher", department=world["dev"])
+    login(emp)
+    free, extra = world["c"]["open"], world["c"]["dev"]
+    r = await client.post(api("/bookings/batch"), json={
+        "computer_ids": [free.id, 424242, extra.id], "department_id": world["dev"].id,
+        "requester_nick": "ivanov", "expected_return_at": clock.today().isoformat(), "comment": "Нужен Docker"})
+    assert r.status_code == 201, r.text
+    body = r.json()
+    assert sorted(b["computer"]["id"] for b in body["created"]) == sorted([free.id, extra.id])
+    assert {b["comment"] for b in body["created"]} == {"Нужен Docker"}
+    assert body["failed"] == [{"computer_id": 424242, "name": None, "reason": "Компьютер не найден"}]
+
+
+@pytest.mark.parametrize("ids", [[], list(range(1, 12)), [5, 5]])
+async def test_batch_booking_endpoint_validates_ids(client, login, make_user, world, api, ids):
+    login(await make_user("batcher", department=world["dev"]))
+    r = await client.post(api("/bookings/batch"), json={
+        "computer_ids": ids, "requester_nick": "ivanov", "expected_return_at": clock.today().isoformat()})
+    assert r.status_code == 422
+
+
 async def test_summary_respects_visibility(client, login, make_user, world, api):
     login(await make_user("emp", department=world["dev"]))
     got = {x["tier"]: x for x in (await client.get(api("/catalog/summary"))).json()}

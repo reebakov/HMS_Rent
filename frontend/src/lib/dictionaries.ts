@@ -99,3 +99,6 @@ export const isOpenProblem = (p: Pick<ExecutorProblem, 'status_category'>) => p.
 
 /** Раздел «Исполнитель» видят исполнители и администраторы (как User.is_executor на backend) */
 export const canExecute = (role: UserRole) => role === 'executor' || role === 'admin'
+
+/** Сколько ПК можно забронировать за раз; то же число — BOOKING_BATCH_LIMIT в backend/app/schemas/booking.py */
+export const BOOKING_BATCH_LIMIT = 10

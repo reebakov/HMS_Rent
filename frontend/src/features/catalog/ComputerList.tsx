@@ -6,14 +6,39 @@ import { Location, SpecGrid } from './SpecGrid'
 import type { Computer } from '@/lib/types'
 import { computerSpecs } from '@/lib/utils'
 
+/** Режим выбора нескольких ПК: отмеченные id, предел и переключатель отметки */
+export interface Selection {
+  ids: ReadonlySet<number>
+  limit: number
+  onToggle: (computer: Computer) => void
+}
+
 interface RowsProps {
   computers: Computer[]
   onOpen: (id: number) => void
   onBook: (computer: Computer) => void
+  selection?: Selection
+}
+
+/** Отметка ПК в режиме выбора; при достигнутом пределе неотмеченные недоступны */
+function SelectBox({ computer, selection }: { computer: Computer; selection: Selection }) {
+  const checked = selection.ids.has(computer.id)
+  const full = !checked && selection.ids.size >= selection.limit
+  return (
+    <input
+      type="checkbox"
+      className="h-4 w-4 shrink-0 cursor-pointer accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed"
+      aria-label={`Выбрать ${computer.name}`}
+      title={full ? `Можно выбрать не больше ${selection.limit}` : undefined}
+      checked={checked}
+      disabled={full}
+      onChange={() => selection.onToggle(computer)}
+    />
+  )
 }
 
 /** Компактный режим: плотный вертикальный список (одна строка = один ПК) */
-function CompactRows({ computers, onOpen, onBook }: RowsProps) {
+function CompactRows({ computers, onOpen, onBook, selection }: RowsProps) {
   return (
     <div className="flex flex-col gap-1.5">
       {computers.map((c) => (
@@ -22,6 +47,7 @@ function CompactRows({ computers, onOpen, onBook }: RowsProps) {
           className="flex flex-wrap items-center justify-between gap-4 rounded-lg border bg-card px-4 py-2 shadow-sm transition-colors hover:border-primary/40"
         >
           <div className="flex min-w-0 flex-1 items-center gap-4 sm:gap-6">
+            {selection && <SelectBox computer={c} selection={selection} />}
             <button
               onClick={() => onOpen(c.id)}
               className="w-24 shrink-0 text-left font-semibold tracking-tight hover:text-primary"
@@ -39,9 +65,11 @@ function CompactRows({ computers, onOpen, onBook }: RowsProps) {
             <div className="hidden sm:block">
               <Location value={c.location} />
             </div>
-            <Button size="sm" className="h-7 px-3 text-xs" onClick={() => onBook(c)}>
-              Забронировать
-            </Button>
+            {!selection && (
+              <Button size="sm" className="h-7 px-3 text-xs" onClick={() => onBook(c)}>
+                Забронировать
+              </Button>
+            )}
           </div>
         </div>
       ))}
@@ -50,7 +78,7 @@ function CompactRows({ computers, onOpen, onBook }: RowsProps) {
 }
 
 /** Обычный режим: каждая строка — карточка с характеристиками и кнопкой брони */
-function CardRows({ computers, onOpen, onBook }: RowsProps) {
+function CardRows({ computers, onOpen, onBook, selection }: RowsProps) {
   return (
     <div className="space-y-3">
       {computers.map((c) => (
@@ -58,6 +86,7 @@ function CardRows({ computers, onOpen, onBook }: RowsProps) {
           key={c.id}
           className="group flex flex-col gap-4 rounded-xl border bg-card p-4 shadow-card transition-colors hover:border-primary/40 md:flex-row md:items-center md:gap-6 md:px-5"
         >
+          {selection && <SelectBox computer={c} selection={selection} />}
           <button onClick={() => onOpen(c.id)} className="min-w-[150px] text-left md:w-40 md:shrink-0">
             <p className="flex items-center gap-1.5 text-base font-semibold tracking-tight group-hover:text-primary">
               {c.name}
@@ -74,10 +103,12 @@ function CardRows({ computers, onOpen, onBook }: RowsProps) {
             <Button variant="ghost" size="sm" onClick={() => onOpen(c.id)}>
               Подробнее
             </Button>
-            <Button size="sm" onClick={() => onBook(c)}>
-              Забронировать
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Button>
+            {!selection && (
+              <Button size="sm" onClick={() => onBook(c)}>
+                Забронировать
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Button>
+            )}
           </div>
         </div>
       ))}
@@ -92,12 +123,14 @@ export function ComputerList({
   onBook,
   onReset,
   compact = false,
+  selection,
 }: {
   query: QueryLike<Computer[]>
   compact?: boolean
   onOpen: (id: number) => void
   onBook: (computer: Computer) => void
   onReset: () => void
+  selection?: Selection
 }) {
   const Rows = compact ? CompactRows : CardRows
   return (
@@ -127,7 +160,7 @@ export function ComputerList({
         </div>
       }
     >
-      {(computers) => <Rows computers={computers} onOpen={onOpen} onBook={onBook} />}
+      {(computers) => <Rows computers={computers} onOpen={onOpen} onBook={onBook} selection={selection} />}
     </DataState>
   )
 }

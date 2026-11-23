@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { CatalogPage } from './CatalogPage'
 import { api } from '@/lib/api'
@@ -58,6 +58,41 @@ describe('CatalogPage', () => {
     await screen.findByText('PC-001')
     await screen.findByText('Сборка по запросу')
     for (const tour of ['categories', 'filters', 'list', 'actions']) expect(document.querySelector(`[data-tour="${tour}"]`)).not.toBeNull()
+  })
+
+  it('«Выбрать несколько»: отметки, счётчик, «Забронировать выбранные» открывает окно на все отмеченные', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<CatalogPage />)
+    await screen.findByText('PC-001')
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+    const toggle = screen.getByRole('button', { name: 'Выбрать несколько' })
+    expect(toggle).toHaveAttribute('aria-pressed', 'false')
+
+    await user.click(toggle)
+    expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByRole('button', { name: 'Забронировать' })).not.toBeInTheDocument()
+    const bar = screen.getByRole('region', { name: 'Выбранные компьютеры' })
+    expect(within(bar).getByText(/Выбрано:/)).toHaveTextContent('Выбрано: 0 из 10')
+    expect(within(bar).getByRole('button', { name: 'Забронировать выбранные' })).toBeDisabled()
+
+    await user.click(screen.getByRole('checkbox', { name: 'Выбрать PC-001' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Выбрать PC-003' }))
+    expect(within(bar).getByText(/Выбрано:/)).toHaveTextContent('Выбрано: 2 из 10')
+    await user.click(within(bar).getByRole('button', { name: 'Забронировать выбранные' }))
+    expect(await screen.findByRole('dialog', { name: 'Бронирование: 2 ПК' })).toBeInTheDocument()
+  })
+
+  it('«Отмена» в панели выбора выходит из режима и сбрасывает отметки', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<CatalogPage />)
+    await screen.findByText('PC-001')
+    await user.click(screen.getByRole('button', { name: 'Выбрать несколько' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Выбрать PC-002' }))
+    await user.click(within(screen.getByRole('region', { name: 'Выбранные компьютеры' })).getByRole('button', { name: 'Отмена' }))
+    expect(screen.queryByRole('region', { name: 'Выбранные компьютеры' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Выбрать несколько' }))
+    expect(screen.getByRole('checkbox', { name: 'Выбрать PC-002' })).not.toBeChecked()
   })
 
   it('в адресной строке gpu=integrated — встроенная видеокарта, неизвестное значение игнорируется', async () => {
