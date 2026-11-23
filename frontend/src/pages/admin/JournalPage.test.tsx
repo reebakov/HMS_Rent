@@ -20,7 +20,7 @@ const makeBooking = (over: Partial<Booking> = {}): Booking => ({
   user: { id: 1, username: 'i.ivanov', display_name: 'Иван Иванов' },
   requester_name: 'Иван Иванов',
   requester_nick: 'iivanov',
-  purpose: null,
+  comment: null,
   booked_at: '2024-01-10T09:00:00Z',
   expected_return_at: null,
   requested_return_at: null,

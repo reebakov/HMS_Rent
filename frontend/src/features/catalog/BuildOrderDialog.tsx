@@ -74,7 +74,7 @@ export function BuildOrderDialog({ open, onClose }: { open: boolean; onClose: ()
         requester_nick: nick,
         expected_return_at: until,
         wanted_by: wantedBy || undefined,
-        purpose: comment || undefined,
+        comment: comment || undefined,
       })
       toast.success(`Заявка ${req.issue_key} на сборку отправлена — статус в «Моей аренде»`, {
         action: { label: 'Моя аренда', onClick: () => navigate('/my') },

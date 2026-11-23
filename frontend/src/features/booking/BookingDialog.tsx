@@ -53,7 +53,7 @@ export function BookingDialog({ computer, onClose }: { computer: Computer | null
         computer_id: computer.id,
         department_id: Number(departmentId),
         requester_nick: nick,
-        purpose: comment || undefined,
+        comment: comment || undefined,
         expected_return_at: until,
         os_label: os || undefined,
       })

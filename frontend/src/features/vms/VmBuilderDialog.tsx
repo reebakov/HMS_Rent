@@ -93,7 +93,7 @@ export function VmBuilderDialog({ open, onClose }: { open: boolean; onClose: () 
     try {
       const vm = await create.mutateAsync({
         cpu, ram_gb: ram, disk_gb: Math.max(disk, minDisk), department_id: Number(departmentId), template_key: templateKey,
-        requester_nick: nick, expected_return_at: until, purpose: comment || undefined,
+        requester_nick: nick, expected_return_at: until, comment: comment || undefined,
       })
       toastTerm(`Заказ №${vm.order_number}: виртуалка ${vm.name} создаётся — примерно 10 минут`, vm)
       onClose()

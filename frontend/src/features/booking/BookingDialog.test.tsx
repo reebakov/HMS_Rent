@@ -166,7 +166,7 @@ describe('BookingDialog', () => {
       computer_id: 42,
       department_id: 2,
       requester_nick: 'i.ivanov',
-      purpose: 'Тесты',
+      comment: 'Тесты',
       expected_return_at: '2099-12-31',
     })
     expect(toast.success).toHaveBeenCalledWith(
@@ -200,7 +200,7 @@ describe('BookingDialog', () => {
     expect(api.post).not.toHaveBeenCalled()
     await user.click(submitButton())
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce())
-    expect(api.post).toHaveBeenCalledWith('/bookings', expect.objectContaining({ purpose: 'Нужен Docker\nи Python' }))
+    expect(api.post).toHaveBeenCalledWith('/bookings', expect.objectContaining({ comment: 'Нужен Docker\nи Python' }))
   })
 
   it('пустой комментарий уходит как undefined', async () => {
@@ -211,7 +211,7 @@ describe('BookingDialog', () => {
     await user.click(submitButton())
     await waitFor(() => expect(api.post).toHaveBeenCalled())
     const payload = vi.mocked(api.post).mock.calls[0][1] as Record<string, unknown>
-    expect(payload.purpose).toBeUndefined()
+    expect(payload.comment).toBeUndefined()
   })
 
   it('прошедшую дату возврата, впечатанную вручную, отправить нельзя', async () => {

@@ -111,7 +111,7 @@ async def vm_on(session, monkeypatch):
 
 def payload(dept_id: int, **kw) -> VmCreate:
     data = {"cpu": 4, "ram_gb": 8, "disk_gb": 100, "department_id": dept_id,
-            "requester_nick": "ivan", "purpose": "тесты",
+            "requester_nick": "ivan", "comment": "тесты",
             "expected_return_at": clock.today() + timedelta(days=30)}
     return VmCreate(**(data | kw))
 
@@ -386,7 +386,7 @@ async def test_create_api_saves_return_date(client, login, api, vm_on, ctx):
 # ---------- worker: создание ----------
 
 async def test_create_next_success(session, vm_on, ctx, vsphere, notify):
-    vm = await request(session, ctx, purpose="проверка")
+    vm = await request(session, ctx, comment="проверка")
     assert await vm_jobs.create_next(session) is True
     vm = await status_of(session, vm)
     assert (vm.status, vm.error, vm.vsphere_moid, vm.ip_address, vm.power_state) == (

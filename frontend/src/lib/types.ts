@@ -107,7 +107,7 @@ export interface Booking {
   user: UserShort
   requester_name: string
   requester_nick: string
-  purpose: string | null
+  comment: string | null
   os_label: string | null // ОС, которую поставит исполнитель
   booked_at: string
   expected_return_at: string | null
@@ -219,7 +219,7 @@ export interface ExecutorVm {
   user: UserShort
   requester_name: string
   requester_nick: string
-  purpose: string | null
+  comment: string | null
   expected_return_at: string | null
   created_at: string
   request_key: string | null
@@ -262,7 +262,7 @@ export interface ExecutorBuild {
   department: { id: number; name: string }
   user: UserShort
   requester_nick: string
-  purpose: string | null
+  comment: string | null
   expected_return_at: string | null
   wanted_by: string | null
   created_at: string
@@ -283,7 +283,7 @@ export interface BookingCreate {
   computer_id: number
   department_id: number
   requester_nick: string
-  purpose?: string
+  comment?: string
   expected_return_at: string
   os_label?: string
 }
@@ -304,7 +304,7 @@ export interface BuildCreate {
   requester_nick: string
   expected_return_at: string
   wanted_by?: string
-  purpose?: string
+  comment?: string
 }
 
 export interface BookingExtend {
@@ -484,7 +484,7 @@ export interface Vm {
   user: UserShort
   requester_name: string
   requester_nick: string
-  purpose: string | null
+  comment: string | null
   expected_return_at: string | null
   requested_return_at: string | null // срок из заявки админу, пока она ждёт решения
   ip_address: string | null
@@ -545,7 +545,7 @@ export interface VmCreate {
   disk_gb: number
   department_id: number
   requester_nick: string
-  purpose?: string
+  comment?: string
   expected_return_at: string
   template_key?: string | null
 }

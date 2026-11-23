@@ -92,7 +92,7 @@ export function VmChecksCard() {
                   <p className="text-xs text-muted-foreground">
                     {vm.requester_name} ({vm.requester_nick})
                   </p>
-                  {vm.purpose && <p className="text-xs text-muted-foreground">{vm.purpose}</p>}
+                  {vm.comment && <p className="text-xs text-muted-foreground">{vm.comment}</p>}
                 </td>
                 <td className="px-4 py-3 tabular">{formatDateTime(vm.created_at)}</td>
                 <td className="px-4 py-3">

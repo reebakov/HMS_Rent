@@ -42,7 +42,7 @@ def channel(sd, monkeypatch):  # noqa: F811
 
 def build_request(env, **kw) -> ServiceRequest:  # noqa: F811
     payload = {"order_number": 2001, "expected_return_at": (clock.today() + timedelta(days=30)).isoformat(),
-               "requester_nick": "ivan", "os_label": "Debian 12", "purpose": "Нагрузочные тесты", "wanted_by": None}
+               "requester_nick": "ivan", "os_label": "Debian 12", "comment": "Нагрузочные тесты", "wanted_by": None}
     payload.update(kw.pop("payload", {}))
     kw.setdefault("issue_key", "DR-40")
     kw.setdefault("status", "Backlog")
@@ -87,7 +87,7 @@ async def test_list_shows_only_pending_orders_with_data(client, api, env, sessio
     await session.commit()
     (row,) = (await client.get(api("/executor/builds"))).json()
     assert row["id"] == first.id and (row["request_key"], row["request_url"]) == ("DR-41", "https://jira.test/browse/DR-41")
-    assert (row["order_number"], row["configuration"], row["os_label"], row["requester_nick"], row["purpose"]) == (
+    assert (row["order_number"], row["configuration"], row["os_label"], row["requester_nick"], row["comment"]) == (
         2001, "A — i9, 64 ГБ, RTX 4090", "Debian 12", "ivan", "Нагрузочные тесты")
     assert (row["department"]["name"], row["user"]["username"], row["wanted_by"]) == ("QA", "owner", None)
 
@@ -124,7 +124,7 @@ async def test_issue_creates_booking_with_order_data_and_puts_pc_in_pool(client,
 
     booking = (await session.scalars(select(Booking).where(Booking.order_number == 2001))).one()
     assert (booking.computer_id, booking.department_id, booking.user_id, booking.requester_nick, booking.os_label,
-            booking.purpose, booking.expected_return_at) == (comp.id, env.owner.department_id, env.owner.id, "ivan",
+            booking.comment, booking.expected_return_at) == (comp.id, env.owner.department_id, env.owner.id, "ivan",
                                                              "Debian 12", "Нагрузочные тесты", clock.today() + timedelta(days=30))
     assert (booking.connection_method, booking.prepared_by_id) == ("RDP", env.worker.id) and booking.prepared_at
 

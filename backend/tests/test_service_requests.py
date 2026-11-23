@@ -768,7 +768,7 @@ async def test_refresh_open_not_configured(session, env, sd, monkeypatch):
 @pytest.mark.parametrize("comment, expected", [(None, False), ("Нужен Docker", True)])
 async def test_create_prepare_mentions_comment_only_when_given(session, env, sd, monkeypatch, comment, expected):
     monkeypatch.setattr(settings, "sd_request_type", 4321)
-    env.booking.purpose = comment
+    env.booking.comment = comment
     await session.commit()
     await svc.create_prepare(session, env.booking.id, env.mate)
     description = sd.created[0][2]
@@ -778,7 +778,7 @@ async def test_create_prepare_mentions_comment_only_when_given(session, env, sd,
 
 async def test_create_prepare_saves_request_with_os(session, env, sd, monkeypatch):
     monkeypatch.setattr(settings, "sd_request_type", 4321)
-    env.booking.os_label, env.booking.purpose = "Ubuntu 24.04", "Тесты сборки"
+    env.booking.os_label, env.booking.comment = "Ubuntu 24.04", "Тесты сборки"
     await session.commit()
     await svc.create_prepare(session, env.booking.id, env.mate)
     type_id, summary, description, behalf = sd.created[0]
@@ -842,7 +842,7 @@ def build_data(env, **kw) -> BuildCreate:
 async def test_create_build_typical(session, env, sd, monkeypatch):
     monkeypatch.setattr(settings, "sd_request_type", 4321)
     wanted = earliest_wanted_by()  # самый ранний допустимый срок: норматив сборки
-    req = await svc.create_build(session, env.owner, build_data(env, purpose="Нагрузочные тесты", wanted_by=wanted))
+    req = await svc.create_build(session, env.owner, build_data(env, comment="Нагрузочные тесты", wanted_by=wanted))
     type_id, summary, description, behalf = sd.created[0]
     assert (type_id, behalf) == (4321, "owner")
     assert summary.startswith("HMS Rent: сборка ПК — тип A (заказ №") and summary.endswith(")")

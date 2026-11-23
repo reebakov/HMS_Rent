@@ -53,7 +53,7 @@ async def test_created_vm_waits_for_executor_and_task_is_opened(session, ctx, no
 
 
 async def test_vm_task_has_no_comment_line_without_comment(session, ctx, notify, sd):  # noqa: F811
-    await request(session, ctx, purpose=None)
+    await request(session, ctx, comment=None)
     assert await vm_jobs.create_next(session)
     assert "Комментарий заказчика" not in sd.created[0][2]
 

@@ -68,7 +68,7 @@ export function BuildsCard() {
                   <p className="text-xs text-muted-foreground">
                     {b.user.display_name} ({b.requester_nick})
                   </p>
-                  {b.purpose && <p className="text-xs text-muted-foreground">{b.purpose}</p>}
+                  {b.comment && <p className="text-xs text-muted-foreground">{b.comment}</p>}
                   <p className="text-xs text-muted-foreground">Заказан {formatDateTime(b.created_at)}</p>
                 </td>
                 <td className="px-4 py-3 tabular">{formatDate(b.wanted_by)}</td>

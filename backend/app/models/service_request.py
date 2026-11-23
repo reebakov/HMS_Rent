@@ -51,7 +51,7 @@ class ServiceRequest(Base, TimestampMixin):
     computer_id: Mapped[int | None] = mapped_column(ForeignKey("computers.id"), index=True)  # у «Диагностики комплекта» — ПК
     pool_id: Mapped[int | None] = mapped_column(ForeignKey("pools.id", ondelete="SET NULL"))  # пул, из которого вывели ПК
     portal_done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # исполнитель довёл задачу в портале
-    payload: Mapped[dict[str, Any] | None] = mapped_column(JSONB)  # у сборки: номер заказа, срок, ОС, ник, цель — для выдачи ПК
+    payload: Mapped[dict[str, Any] | None] = mapped_column(JSONB)  # у сборки: номер заказа, срок, ОС, ник, комментарий — для выдачи ПК
     frozen_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # с какого момента задача «Заморожена»
     frozen_work_seconds: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))  # рабочее время на паузе
     take_alerted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # канал знает: не взята за час

@@ -156,7 +156,7 @@ async def create_request(session: AsyncSession, user: User, data: VmCreate) -> V
         name=number.label, cpu=data.cpu, ram_gb=data.ram_gb, disk_gb=data.disk_gb,
         status=VmStatus.queued.value, user_id=user.id, department_id=dept.id, template_key=tmpl.key, os_label=tmpl.label, os=tmpl.os,
         requester_name=requester_name(user), requester_nick=data.requester_nick,
-        purpose=data.purpose or None, expected_return_at=until, attrs={},
+        comment=data.comment or None, expected_return_at=until, attrs={},
     )
     session.add(vm)
     async with conflict_on_integrity_error(session, f"Номер ВМ {vm.name} только что заняли — повторите заказ"):

@@ -96,7 +96,7 @@ async def create_booking(session: AsyncSession, user: User, data: BookingCreate)
         order_number=order_number,
         requester_name=requester_name(user),
         requester_nick=data.requester_nick,
-        purpose=data.purpose or None,
+        comment=data.comment or None,
         os_label=data.os_label or None,
         expected_return_at=until,
         status=BookingStatus.active.value,
@@ -220,7 +220,7 @@ async def return_external(session: AsyncSession, user: User, computer_id: int, c
     dept = comp.department
     booking = Booking(
         computer_id=comp.id, department_id=dept.id, user_id=user.id, order_number=await next_order_number(session),
-        requester_name=requester_name(user), requester_nick=user.username, purpose="Выдан вне портала, возврат оформлен в портале",
+        requester_name=requester_name(user), requester_nick=user.username, comment="Выдан вне портала, возврат оформлен в портале",
         expected_return_at=comp.usage_until, status=BookingStatus.returned.value, booked_at=now, returned_at=now,
         returned_by_id=user.id, return_comment=(comment or "").strip() or None, prepared_at=now,
     )

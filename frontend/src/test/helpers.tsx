@@ -105,7 +105,7 @@ export const makeExecutorOrder = (over: Partial<ExecutorOrder> = {}): ExecutorOr
   user: { id: 2, username: 'p.petrov', display_name: 'Пётр Петров' },
   requester_name: 'Пётр Петров',
   requester_nick: 'petrov',
-  purpose: null,
+  comment: null,
   os_label: 'Windows 11 26H2',
   booked_at: '2026-10-20T09:00:00Z',
   expected_return_at: '2026-12-31',

@@ -34,8 +34,8 @@ def _annotation(vm: VirtualMachine) -> str:
         f"Создана: {created:%d.%m.%Y %H:%M} UTC",
         f"Вернуть до: {until}",
     ]
-    if vm.purpose:
-        lines.append(f"{COMMENT_LABEL} {vm.purpose}")
+    if vm.comment:
+        lines.append(f"{COMMENT_LABEL} {vm.comment}")
     return "\n".join(lines)
 
 

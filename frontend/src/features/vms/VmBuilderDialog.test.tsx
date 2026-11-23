@@ -234,20 +234,20 @@ describe('VmBuilderDialog', () => {
       expect(api.post).not.toHaveBeenCalled()
     })
 
-    it('комментарий уходит как purpose, без него поля в запросе нет', async () => {
+    it('комментарий уходит как comment, без него поля в запросе нет', async () => {
       const first = await setup()
       await fillValid(first.user)
       await first.user.type(screen.getByLabelText(/Комментарий/), 'Нужен Docker')
       await first.user.click(submit())
-      await waitFor(() => expect(api.post).toHaveBeenCalledWith('/vms', expect.objectContaining({ purpose: 'Нужен Docker' })))
+      await waitFor(() => expect(api.post).toHaveBeenCalledWith('/vms', expect.objectContaining({ comment: 'Нужен Docker' })))
     })
 
-    it('без комментария purpose не отправляется', async () => {
+    it('без комментария comment не отправляется', async () => {
       const { user } = await setup()
       await fillValid(user)
       await user.click(submit())
       await waitFor(() => expect(api.post).toHaveBeenCalled())
-      expect(vi.mocked(api.post).mock.calls[0][1]).toHaveProperty('purpose', undefined)
+      expect(vi.mocked(api.post).mock.calls[0][1]).toHaveProperty('comment', undefined)
     })
 
     it('срок уходит в expected_return_at, ресурсы — минимальные', async () => {

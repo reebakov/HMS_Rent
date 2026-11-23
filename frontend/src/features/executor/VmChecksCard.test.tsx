@@ -30,7 +30,7 @@ const makeVm = (over: Partial<ExecutorVm> = {}): ExecutorVm => ({
   user: { id: 2, username: 'p.petrov', display_name: 'Пётр Петров' },
   requester_name: 'Пётр Петров',
   requester_nick: 'petrov',
-  purpose: 'Сборка билдов',
+  comment: 'Сборка билдов',
   expected_return_at: '2026-12-31',
   created_at: '2026-10-22T09:00:00Z',
   request_key: 'DR-600',

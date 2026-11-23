@@ -204,7 +204,7 @@ async def create_prepare(session: AsyncSession, booking_id: int, actor: User) ->
         summary=f"HMS Rent: подготовить ПК {b.computer.name} (заказ №{b.order_number})",
         description="Поставить выбранную ОС, выполнить первичную настройку и внести данные для подключения "
         f"на странице заказа: {settings.public_url.rstrip('/')}/executor/orders/{b.id}\n\n"
-        + _booking_text(b) + (f"\n{COMMENT_LABEL} {b.purpose}" if b.purpose else ""),
+        + _booking_text(b) + (f"\n{COMMENT_LABEL} {b.comment}" if b.comment else ""),
     ), actor)
 
 
@@ -243,7 +243,7 @@ async def create_prepare_vm(session: AsyncSession, vm_id: int, note: str | None 
         description="Проверить ВМ: она запущена, ОС, CPU, RAM и диски соответствуют заказу, есть доступ в интернет, имя хоста "
         "разрешается, подключение по RDP или VNC работает. Затем подтвердить ВМ на странице «Задачи исполнителя» "
         f"({settings.public_url.rstrip('/')}/executor); если проверка не прошла и ремонт не помог — «Пересоздать» или «Отклонить».\n\n"
-        + (f"{note}\n\n" if note else "") + _vm_text(vm) + (f"\n{COMMENT_LABEL} {vm.purpose}" if vm.purpose else ""),
+        + (f"{note}\n\n" if note else "") + _vm_text(vm) + (f"\n{COMMENT_LABEL} {vm.comment}" if vm.comment else ""),
     ), vm.user)
 
 
@@ -270,7 +270,7 @@ async def create_build(session: AsyncSession, user: User, data: BuildCreate) -> 
         f"Срок аренды: до {data.expected_return_at:%d.%m.%Y}"
         + (" — дольше 3 месяцев, нужно согласование администратора" if longer else ""),
         *([f"Желаемый срок готовности: {data.wanted_by:%d.%m.%Y}"] if data.wanted_by else []),
-        *([f"{COMMENT_LABEL} {data.purpose}"] if data.purpose else []),
+        *([f"{COMMENT_LABEL} {data.comment}"] if data.comment else []),
     ]
     req = ServiceRequest(
         kind=ServiceRequestKind.build.value, user_id=user.id, department_id=dept.id,
@@ -279,7 +279,7 @@ async def create_build(session: AsyncSession, user: User, data: BuildCreate) -> 
         f"на странице «Задачи исполнителя» портала ({settings.public_url.rstrip('/')}/executor).\n\n" + "\n".join(lines),
         payload={  # из него исполнитель выдаёт собранный ПК: бронь с тем же номером, сроком, ОС и ником
             "order_number": order_number, "expected_return_at": data.expected_return_at.isoformat(),
-            "requester_nick": data.requester_nick, "os_label": data.os_label, "purpose": data.purpose or None,
+            "requester_nick": data.requester_nick, "os_label": data.os_label, "comment": data.comment or None,
             "wanted_by": data.wanted_by.isoformat() if data.wanted_by else None,
         },
     )

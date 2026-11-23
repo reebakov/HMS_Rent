@@ -11,7 +11,7 @@ class BookingCreate(InputModel):
     computer_id: int
     department_id: int | None = None  # админ может указать любой отдел, остальным — свой
     requester_nick: str = Field(min_length=1, max_length=128)
-    purpose: str | None = Field(default=None, max_length=2000)
+    comment: str | None = Field(default=None, max_length=2000)
     expected_return_at: ReturnDate
     os_label: str | None = Field(default=None, max_length=64)  # из списка ОС в «Настройках»
 
@@ -34,7 +34,7 @@ class BookingOut(ORMModel):
     user: UserShort
     requester_name: str
     requester_nick: str
-    purpose: str | None
+    comment: str | None
     os_label: str | None
     booked_at: datetime
     expected_return_at: date | None
@@ -103,7 +103,7 @@ class ExecutorBuildOut(ORMModel):
     department: DepartmentShort
     user: UserShort
     requester_nick: str
-    purpose: str | None
+    comment: str | None
     expected_return_at: date | None
     wanted_by: date | None  # «Нужен к»
     created_at: datetime

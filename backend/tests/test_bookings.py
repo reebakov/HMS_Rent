@@ -90,12 +90,12 @@ def set_writeback(monkeypatch, value: bool):
 
 async def test_create_booking_success(session, env):
     until = clock.today() + timedelta(days=7)
-    b = await bookings.create_booking(session, env.user, payload(env.comp, env.dept, purpose="Тесты", expected_return_at=until))
+    b = await bookings.create_booking(session, env.user, payload(env.comp, env.dept, comment="Тесты", expected_return_at=until))
 
     assert b.status == BookingStatus.active
     assert b.order_number == 1
     assert (b.user_id, b.department_id, b.computer_id) == (env.user.id, env.dept.id, env.comp.id)
-    assert b.expected_return_at == until and b.purpose == "Тесты"
+    assert b.expected_return_at == until and b.comment == "Тесты"
 
     comp = await db_get(Computer, env.comp.id)
     assert comp.status == ComputerStatus.booked
@@ -128,8 +128,8 @@ async def test_order_numbers_sequential(session, env, make_computer):
 async def test_create_booking_trims_fields(session, env):
     b = await bookings.create_booking(
         session, env.user,
-        payload(env.comp, env.dept, requester_nick="  ivan  ", purpose="  тест  "))
-    assert (b.requester_nick, b.purpose) == ("ivan", "тест")
+        payload(env.comp, env.dept, requester_nick="  ivan  ", comment="  тест  "))
+    assert (b.requester_nick, b.comment) == ("ivan", "тест")
 
 
 async def test_booking_requester_name_comes_from_profile(session, env, make_user):
@@ -144,10 +144,10 @@ async def test_booking_requester_name_falls_back_to_login(session, env, make_use
     assert b.requester_name == "nameless"
 
 
-@pytest.mark.parametrize("purpose", [None, "", "   "])
-async def test_empty_purpose_becomes_none(session, env, purpose):
-    b = await bookings.create_booking(session, env.user, payload(env.comp, env.dept, purpose=purpose))
-    assert b.purpose is None
+@pytest.mark.parametrize("comment", [None, "", "   "])
+async def test_empty_comment_becomes_none(session, env, comment):
+    b = await bookings.create_booking(session, env.user, payload(env.comp, env.dept, comment=comment))
+    assert b.comment is None
 
 
 # ---------- create_booking: ошибки ----------

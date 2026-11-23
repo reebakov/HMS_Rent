@@ -157,6 +157,44 @@ async def test_0022_marks_computers_with_open_diagnostics_as_faulty(session, mak
     assert {r.name: r.faulty for r in rows} == {"PC-healed": False, "PC-sick": True, "PC-test": False}
 
 
+# ---------- 0023: цель заказа стала комментарием ----------
+
+async def test_0023_renames_purpose_columns_and_build_payload_key(session, make_user, make_department, make_computer):
+    """Переименование не теряет данные: тексты броней и ВМ, ключ в payload заявки на сборку; обратно — тоже."""
+    dept = await make_department("QA")
+    user = await make_user("u", department=dept)
+    await add_booking(session, await make_computer("PC-1"), user, dept, comment="Нужен Docker")
+    await add_vm(session, user, dept, comment="Открыть порт 8080")
+    session.add(ServiceRequest(kind="build", user_id=user.id, summary="s", description="d",
+                               payload={"order_number": 7, "comment": "Нужна вторая видеокарта"}))
+    await session.commit()
+
+    async def read() -> tuple:
+        async with engine.connect() as conn:
+            cols = {r[0]: r[1] for r in (await conn.execute(text(
+                "SELECT table_name, column_name FROM information_schema.columns WHERE table_schema='public' "
+                "AND column_name IN ('purpose', 'comment') AND table_name IN ('bookings', 'virtual_machines')"))).all()}
+            payload = (await conn.execute(text("SELECT payload FROM service_requests WHERE kind='build'"))).scalar_one()
+            col = cols["bookings"]
+            texts = [(await conn.execute(text(f"SELECT {col} FROM bookings"))).scalar_one(),
+                     (await conn.execute(text(f"SELECT {cols['virtual_machines']} FROM virtual_machines"))).scalar_one()]
+        return cols, texts, payload
+
+    try:
+        assert _alembic("downgrade", "0022").returncode == 0
+        cols, texts, payload = await read()
+        assert cols == {"bookings": "purpose", "virtual_machines": "purpose"} and "purpose" in payload and "comment" not in payload
+        assert texts == ["Нужен Docker", "Открыть порт 8080"]
+        assert _alembic("upgrade", "head").returncode == 0
+        cols, texts, payload = await read()
+        assert cols == {"bookings": "comment", "virtual_machines": "comment"} and "comment" in payload and "purpose" not in payload
+        assert texts == ["Нужен Docker", "Открыть порт 8080"] and payload["comment"] == "Нужна вторая видеокарта"
+        assert payload["order_number"] == 7
+    finally:
+        _alembic("upgrade", "head")
+        await engine.dispose()
+
+
 # ---------- 0011: ОС виртуалки и срок в Notes ----------
 
 async def test_0011_backfills_os_from_label(session, make_user, make_department):
