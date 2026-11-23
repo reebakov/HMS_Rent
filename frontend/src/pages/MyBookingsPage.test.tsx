@@ -26,7 +26,7 @@ const makeBooking = (over: Partial<Booking> = {}): Booking => ({
   user: { id: 1, username: 'i.ivanov', display_name: 'Иван Иванов' },
   requester_name: 'Иван Иванов',
   requester_nick: 'iivanov',
-  purpose: null,
+  comment: null,
   booked_at: '2024-01-10T09:00:00Z',
   expected_return_at: '2999-12-31',
   requested_return_at: null,
@@ -53,7 +53,7 @@ const makeVm = (over: Partial<Vm> = {}): Vm => ({
   user: { id: 1, username: 'i.ivanov', display_name: 'Иван Иванов' },
   requester_name: 'Иван Иванов',
   requester_nick: 'iivanov',
-  purpose: null,
+  comment: null,
   expected_return_at: null,
   requested_return_at: null,
   ip_address: '10.0.0.15',
@@ -159,7 +159,7 @@ describe('MyBookingsPage', () => {
   })
 
   it('рисует карточку активной брони: заказ, характеристики, отдел, ответственный, цель', async () => {
-    bookings = [makeBooking({ purpose: 'Сборка релиза' })]
+    bookings = [makeBooking({ comment: 'Сборка релиза' })]
     renderPage()
     expect(await screen.findByText('PC-010')).toBeInTheDocument()
     expect(screen.getByText('Заказ №100')).toBeInTheDocument()

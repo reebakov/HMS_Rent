@@ -14,7 +14,7 @@ class VmCreate(InputModel):
     disk_gb: int = Field(ge=10, le=4096)
     department_id: int | None = None  # админ может указать любой отдел, остальным — свой
     requester_nick: str = Field(min_length=1, max_length=128)
-    purpose: str | None = Field(default=None, max_length=2000)
+    comment: str | None = Field(default=None, max_length=2000)
     expected_return_at: ReturnDate
     template_key: str | None = None  # шаблон ОС; пусто — первый доступный
 
@@ -38,7 +38,7 @@ class VmOut(ORMModel):
     user: UserShort
     requester_name: str
     requester_nick: str
-    purpose: str | None
+    comment: str | None
     expected_return_at: date | None
     requested_return_at: date | None  # срок из заявки админу, пока она ждёт решения
     ip_address: str | None
@@ -97,7 +97,7 @@ class ExecutorVmOut(ORMModel):
     user: UserShort
     requester_name: str
     requester_nick: str
-    purpose: str | None
+    comment: str | None
     expected_return_at: date | None
     created_at: datetime
     request_key: str | None = None

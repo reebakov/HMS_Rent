@@ -188,7 +188,7 @@ export function MyBookingsPage() {
                       </dd>
                     </div>
                   </dl>
-                  {b.purpose && <p className="mt-4 rounded-lg bg-muted/50 px-3 py-2 text-[13px]">{b.purpose}</p>}
+                  {b.comment && <p className="mt-4 rounded-lg bg-muted/50 px-3 py-2 text-[13px]">{b.comment}</p>}
                   <ConnectionInfo booking={b} />
 
                   <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t pt-4">

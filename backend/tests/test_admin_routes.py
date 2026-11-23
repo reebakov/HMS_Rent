@@ -578,7 +578,7 @@ async def test_journal_order_and_shape(client, api, journal_data):
     row = body[0]
     assert row["computer"]["name"] == "C3" and row["department"]["name"] == "QA" and row["user"]["username"] == "emp"
     assert row["requester_name"] == "Вера" and row["status"] == "active" and row["returned_at"] is None
-    assert row["order_number"] > 1000 and set(row) >= {"purpose", "booked_at", "expected_return_at", "returned_by"}
+    assert row["order_number"] > 1000 and set(row) >= {"comment", "booked_at", "expected_return_at", "returned_by"}
 
 
 async def test_journal_filters(client, api, journal_data):

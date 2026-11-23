@@ -64,7 +64,7 @@ class VirtualMachine(Base, TimestampMixin):
     department_id: Mapped[int] = mapped_column(ForeignKey("departments.id"))
     requester_name: Mapped[str] = mapped_column(String(255))
     requester_nick: Mapped[str] = mapped_column(String(128))
-    purpose: Mapped[str | None] = mapped_column(Text)
+    comment: Mapped[str | None] = mapped_column(Text)
     expected_return_at: Mapped[date | None] = mapped_column(Date)
 
     vsphere_moid: Mapped[str | None] = mapped_column(String(64))  # id ВМ в vCenter, например vm-1234

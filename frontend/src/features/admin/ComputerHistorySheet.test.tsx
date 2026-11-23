@@ -34,7 +34,7 @@ const makeBooking = (over: Partial<Booking> = {}): Booking => ({
   computer: { id: 10, name: 'PC-010', tier: 'medium', is_virtual: false, cpu: null, ram_gb: null, storage: null, gpu: null },
   department: { id: 5, name: 'Разработка' },
   user: { id: 2, display_name: 'Пётр Петров', username: 'p.petrov' } as never,
-  requester_name: 'Пётр Петров', requester_nick: 'p.petrov', purpose: null,
+  requester_name: 'Пётр Петров', requester_nick: 'p.petrov', comment: null,
   booked_at: '2024-03-01T10:00:00Z', expected_return_at: null, requested_return_at: null, os_label: null, returned_at: '2024-03-05T10:00:00Z',
   returned_by: null, return_comment: null, ...unprepared, ...over,
 })

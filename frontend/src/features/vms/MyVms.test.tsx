@@ -31,7 +31,7 @@ const makeVm = (over: Partial<Vm> = {}): Vm => ({
   user: { id: 1, username: 'i.ivanov', display_name: 'Иван Иванов' },
   requester_name: 'Иван Иванов',
   requester_nick: 'iivanov',
-  purpose: null,
+  comment: null,
   expected_return_at: null,
   requested_return_at: null,
   ip_address: '10.0.0.15',

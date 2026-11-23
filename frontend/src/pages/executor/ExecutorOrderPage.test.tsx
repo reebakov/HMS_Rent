@@ -27,7 +27,7 @@ const mount = () =>
   )
 
 beforeEach(() => {
-  order = makeExecutorOrder({ purpose: 'Сборка билдов' })
+  order = makeExecutorOrder({ comment: 'Сборка билдов' })
   replacements = [
     { id: 21, name: 'A040', tier: 'medium', cpu: 'Intel Core i5', ram_gb: 16, storage: null, gpu: null, pool_name: 'Main' },
     { id: 22, name: 'A041', tier: 'medium', cpu: 'Ryzen 5', ram_gb: 32, storage: null, gpu: null, pool_name: null },

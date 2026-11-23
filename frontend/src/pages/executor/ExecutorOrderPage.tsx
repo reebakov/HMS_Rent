@@ -80,7 +80,7 @@ function OrderDetails({ order: o }: { order: ExecutorOrder }) {
           <JiraRequestLink order={o} />
         </dd>
       </dl>
-      {o.purpose && <p className="mt-4 rounded-lg bg-muted/50 px-3 py-2 text-[13px]">{o.purpose}</p>}
+      {o.comment && <p className="mt-4 rounded-lg bg-muted/50 px-3 py-2 text-[13px]">{o.comment}</p>}
       {o.prepared_at && (
         <p className="mt-4 text-xs text-muted-foreground">
           Подготовил {o.prepared_by?.display_name ?? '—'}, {formatDateTime(o.prepared_at)}

@@ -235,11 +235,11 @@ async def shop(make_department, make_pool, make_computer, make_user, login):
 
 async def test_create_booking_ok(client, shop, session, api):
     tomorrow = clock.today() + timedelta(days=1)
-    r = await client.post(api("/bookings"), json=_payload(shop["comp"], shop["dept"], purpose=" тест ",
+    r = await client.post(api("/bookings"), json=_payload(shop["comp"], shop["dept"], comment=" тест ",
                                                           expected_return_at=tomorrow.isoformat()))
     assert r.status_code == 201, r.text
     body = r.json()
-    assert body["order_number"] == 1 and body["status"] == "active" and body["purpose"] == "тест"
+    assert body["order_number"] == 1 and body["status"] == "active" and body["comment"] == "тест"
     assert body["computer"]["name"] == "A1" and body["department"]["name"] == "QA"
     assert body["user"]["id"] == shop["emp"].id and body["expected_return_at"] == tomorrow.isoformat()
     comp = await session.scalar(select(Computer).where(Computer.id == shop["comp"].id).execution_options(populate_existing=True))
@@ -317,7 +317,7 @@ async def test_booking_without_department_in_body_uses_own(client, shop, api):
 
 
 @pytest.mark.parametrize("patch", [
-    {"requester_nick": ""}, {"purpose": "x" * 2001},
+    {"requester_nick": ""}, {"comment": "x" * 2001},
     {"requester_nick": "   "},  # одни пробелы — это пустое значение
     {"expected_return_at": (clock.today() - timedelta(days=1)).isoformat()}, {"expected_return_at": "not-a-date"},
     {"expected_return_at": None}, {"expected_return_at": ""},  # срок возврата обязателен

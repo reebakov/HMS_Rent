@@ -765,15 +765,26 @@ async def test_refresh_open_not_configured(session, env, sd, monkeypatch):
 
 # ---------- create_prepare: «подготовить ПК» после брони ----------
 
+@pytest.mark.parametrize("comment, expected", [(None, False), ("Нужен Docker", True)])
+async def test_create_prepare_mentions_comment_only_when_given(session, env, sd, monkeypatch, comment, expected):
+    monkeypatch.setattr(settings, "sd_request_type", 4321)
+    env.booking.comment = comment
+    await session.commit()
+    await svc.create_prepare(session, env.booking.id, env.mate)
+    description = sd.created[0][2]
+    assert ("Комментарий заказчика: Нужен Docker" in description) is expected
+    assert "Комментарий заказчика" not in description or expected
+
+
 async def test_create_prepare_saves_request_with_os(session, env, sd, monkeypatch):
     monkeypatch.setattr(settings, "sd_request_type", 4321)
-    env.booking.os_label, env.booking.purpose = "Ubuntu 24.04", "Тесты сборки"
+    env.booking.os_label, env.booking.comment = "Ubuntu 24.04", "Тесты сборки"
     await session.commit()
     await svc.create_prepare(session, env.booking.id, env.mate)
     type_id, summary, description, behalf = sd.created[0]
     assert (type_id, behalf) == (4321, "mate")
     assert summary == f"HMS Rent: подготовить ПК A001 (заказ №{env.booking.order_number})"
-    assert "ОС: Ubuntu 24.04" in description and "Цель: Тесты сборки" in description
+    assert "ОС: Ubuntu 24.04" in description and "Комментарий заказчика: Тесты сборки" in description
     assert "Компьютер: A001 (ITAM-1)" in description
     [saved] = await rows()
     assert (saved.kind, saved.user_id, saved.booking_id, saved.issue_key) == ("prepare", env.mate.id, env.booking.id, "HMS-1")
@@ -831,13 +842,13 @@ def build_data(env, **kw) -> BuildCreate:
 async def test_create_build_typical(session, env, sd, monkeypatch):
     monkeypatch.setattr(settings, "sd_request_type", 4321)
     wanted = earliest_wanted_by()  # самый ранний допустимый срок: норматив сборки
-    req = await svc.create_build(session, env.owner, build_data(env, purpose="Нагрузочные тесты", wanted_by=wanted))
+    req = await svc.create_build(session, env.owner, build_data(env, comment="Нагрузочные тесты", wanted_by=wanted))
     type_id, summary, description, behalf = sd.created[0]
     assert (type_id, behalf) == (4321, "owner")
     assert summary.startswith("HMS Rent: сборка ПК — тип A (заказ №") and summary.endswith(")")
     for text in (f"Сборка: {default_pc_builds()[0]}", "ОС: Debian 12", "Команда-получатель: QA",
                  "Арендатор: Иван Иванов (ivan), ivan@corp.test", f"Желаемый срок готовности: {wanted:%d.%m.%Y}",
-                 "Цель: Нагрузочные тесты"):
+                 "Комментарий заказчика: Нагрузочные тесты"):
         assert text in description
     assert "согласование" not in description
     assert (req.kind, req.user_id, req.department_id, req.booking_id, req.vm_id) == ("build", env.owner.id, env.qa.id,

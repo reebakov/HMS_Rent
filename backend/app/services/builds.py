@@ -55,7 +55,7 @@ def _out(req: ServiceRequest) -> ExecutorBuildOut:
     return ExecutorBuildOut(
         id=req.id, order_number=p["order_number"], configuration=match.group(1) if match else req.summary,
         os_label=p.get("os_label"), department=req.department, user=req.user, requester_nick=p["requester_nick"],
-        purpose=p.get("purpose"), expected_return_at=date.fromisoformat(p["expected_return_at"]),
+        comment=p.get("comment"), expected_return_at=date.fromisoformat(p["expected_return_at"]),
         wanted_by=date.fromisoformat(p["wanted_by"]) if p.get("wanted_by") else None, created_at=req.created_at,
         request_key=req.issue_key, request_url=agent_url(req.issue_key) if req.issue_key else None,
         request_status=req.status, request_error=req.error, request_done=req.status_category == "done",
@@ -106,7 +106,7 @@ async def issue(session: AsyncSession, user: User, request_id: int, data: Execut
     now = datetime.now(timezone.utc)
     booking = Booking(
         computer_id=comp.id, department_id=req.department_id, user_id=customer.id, order_number=p["order_number"],
-        requester_name=requester_name(customer), requester_nick=p["requester_nick"], purpose=p.get("purpose"),
+        requester_name=requester_name(customer), requester_nick=p["requester_nick"], comment=p.get("comment"),
         os_label=p.get("os_label"), expected_return_at=until, connection_host=data.host, connection_ip=str(data.ip),
         connection_method=data.method, prepared_at=now, prepared_by_id=user.id,
     )

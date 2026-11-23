@@ -63,9 +63,19 @@ describe('BuildOrderDialog', () => {
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce())
     expect(api.post).toHaveBeenCalledWith('/requests/build', {
       build: BUILD_A, custom: undefined, os_label: 'Ubuntu 24.04', department_id: 2,
-      requester_nick: 'i.ivanov', expected_return_at: UNTIL, wanted_by: undefined, purpose: undefined,
+      requester_nick: 'i.ivanov', expected_return_at: UNTIL, wanted_by: undefined, comment: undefined,
     })
     expect(toast.success).toHaveBeenCalledWith(expect.stringContaining('HMS-42'), expect.objectContaining({ action: expect.anything() }))
+  })
+
+  it('комментарий уходит как comment', async () => {
+    const { onClose, user } = await setup()
+    await user.selectOptions(screen.getByLabelText(/Типовая сборка/), BUILD_A)
+    await fillCommon(user)
+    await user.type(screen.getByLabelText(/Комментарий/), 'Нужна вторая видеокарта')
+    await user.click(submit())
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce())
+    expect(api.post).toHaveBeenCalledWith('/requests/build', expect.objectContaining({ comment: 'Нужна вторая видеокарта' }))
   })
 
   it('сотрудник оформляет на свой отдел и не выбирает его', async () => {

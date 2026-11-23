@@ -11,6 +11,7 @@ from app.integrations.notify import notify
 from app.integrations.vsphere import client as vsphere
 from app.models import VirtualMachine, VmStatus
 from app.services import capacity, notifications, runtime, service_requests
+from app.services.orders import COMMENT_LABEL
 
 log = logging.getLogger(__name__)
 
@@ -33,8 +34,8 @@ def _annotation(vm: VirtualMachine) -> str:
         f"Создана: {created:%d.%m.%Y %H:%M} UTC",
         f"Вернуть до: {until}",
     ]
-    if vm.purpose:
-        lines.append(f"Цель: {vm.purpose}")
+    if vm.comment:
+        lines.append(f"{COMMENT_LABEL} {vm.comment}")
     return "\n".join(lines)
 
 

@@ -133,7 +133,7 @@ async def test_return_external_sends_computer_to_cleaning_and_creates_return_tas
     comp = await session.get(Computer, cid)
     assert (comp.status, comp.department_id, comp.usage_until, comp.writeback_pending) == (ComputerStatus.cleaning, None, None, False)
     booking = (await session.scalars(select(Booking).where(Booking.computer_id == cid))).one()
-    assert booking.status == BookingStatus.returned and "вне портала" in booking.purpose and booking.department_id == env.eco.id
+    assert booking.status == BookingStatus.returned and "вне портала" in booking.comment and booking.department_id == env.eco.id
     (req,) = (await session.scalars(select(ServiceRequest).where(ServiceRequest.kind == "return"))).all()
     assert req.booking_id == booking.id and "A10" in req.summary
     assert [x["computer"]["id"] for x in (await client.get(api("/bookings/external"))).json()] == [await computer_id(session, "A9")]

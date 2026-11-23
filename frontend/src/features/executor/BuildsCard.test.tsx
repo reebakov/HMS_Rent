@@ -21,7 +21,7 @@ const makeBuild = (over: Partial<ExecutorBuild> = {}): ExecutorBuild => ({
   department: { id: 1, name: 'Builder Studio' },
   user: { id: 2, username: 'p.petrov', display_name: 'Пётр Петров' },
   requester_nick: 'petrov',
-  purpose: 'Нагрузочные тесты',
+  comment: 'Нагрузочные тесты',
   expected_return_at: '2026-12-31',
   wanted_by: '2026-11-20',
   created_at: '2026-10-22T09:00:00Z',

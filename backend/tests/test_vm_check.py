@@ -49,6 +49,13 @@ async def test_created_vm_waits_for_executor_and_task_is_opened(session, ctx, no
     assert (task.kind, task.vm_id, task.booking_id, task.issue_key) == ("prepare", vm.id, None, "HMS-1")
     assert f"подготовить ВМ {vm.name} (заказ №{vm.order_number})" in sd.created[0][1]
     assert "/executor" in sd.created[0][2] and "Арендатор: Иван Иванов" in sd.created[0][2]
+    assert "Комментарий заказчика: тесты" in sd.created[0][2]  # пожелания заказчика видны исполнителю в задаче
+
+
+async def test_vm_task_has_no_comment_line_without_comment(session, ctx, notify, sd):  # noqa: F811
+    await request(session, ctx, comment=None)
+    assert await vm_jobs.create_next(session)
+    assert "Комментарий заказчика" not in sd.created[0][2]
 
 
 async def test_without_check_vm_is_ready_at_once(session, ctx, monkeypatch, sd):  # noqa: F811
