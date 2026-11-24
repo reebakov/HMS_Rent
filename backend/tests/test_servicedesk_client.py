@@ -438,7 +438,13 @@ async def test_get_details_reads_history_and_resolution(jira):
                                     *history("In Progress", "Backlog")["histories"]]},
     })
     assert await sd.get_details("DR-1") == sd.SdDetails(taken=True, resolution="Rejected")
-    assert dict(route.calls[0].request.url.params) == {"fields": "resolution", "expand": "changelog"}
+    assert dict(route.calls[0].request.url.params) == {"fields": "resolution,assignee", "expand": "changelog"}
+
+
+@pytest.mark.parametrize("assignee, assigned", [({"name": "oleg"}, True), (None, False)])
+async def test_get_details_tells_whether_an_assignee_is_set(jira, assignee, assigned):
+    jira.get(f"{REST}/issue/DR-1").respond(200, json={"fields": {"assignee": assignee}, "changelog": history("To Do")})
+    assert (await sd.get_details("DR-1")).assigned is assigned
 
 
 async def test_get_details_returns_who_closed_the_task_last(jira):

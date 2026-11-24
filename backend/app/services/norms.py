@@ -20,7 +20,6 @@ from app.schemas.booking import NormOut
 log = logging.getLogger(__name__)
 
 TAKE_KINDS = (ServiceRequestKind.prepare, ServiceRequestKind.return_, ServiceRequestKind.build, ServiceRequestKind.diagnose)
-NOT_TAKEN = ("Backlog", "To Do")  # статусы «никто не взял»
 BATCH = 200
 
 
@@ -75,7 +74,7 @@ async def check(session: AsyncSession) -> None:
     for req in rows:
         elapsed = cal.working_seconds(req.created_at, now)
         take_seconds, take_name = take_limit(req)
-        if req.take_alerted_at is None and req.workflow_status in NOT_TAKEN and elapsed > take_seconds:
+        if req.take_alerted_at is None and not req.is_taken and elapsed > take_seconds:
             req.take_alerted_at = now
             await notify(f"⏰ Задача {_link(req)} не взята за {take_name}")
         limit = norm(req)
@@ -104,7 +103,7 @@ async def snapshot(session: AsyncSession) -> list[NormOut]:
     for req in rows:
         elapsed, spent = _spent(req, cal, now)
         limit = norm(req)
-        taken = req.workflow_status not in NOT_TAKEN
+        taken = req.is_taken
         state = "ok"
         if limit and spent > limit[0]:
             state = "overdue"
