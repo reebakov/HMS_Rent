@@ -20,6 +20,7 @@ STATUS_ALIASES = {
     "Передано в разработку": "Escalated",
 }
 TAKEN_BACK = "Снято с исполнителя"
+NOT_TAKEN = ("Backlog", "To Do")  # статусы «никто не взял»; задача с назначенным исполнителем взята и в них
 REJECTED = "Отклонён"
 
 
@@ -45,6 +46,7 @@ class ServiceRequest(Base, TimestampMixin):
     status: Mapped[str | None] = mapped_column(String(128))  # как в Jira: «Ожидает поддержки», «Решено»…
     status_category: Mapped[str | None] = mapped_column(String(32))  # new / indeterminate / done
     was_taken: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())  # задачу брали в работу (по истории Jira)
+    assigned: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())  # на задачу назначен исполнитель (Jira)
     resolution: Mapped[str | None] = mapped_column(String(64))  # резолюция закрытой задачи: Done, Rejected…
     status_note: Mapped[str | None] = mapped_column(Text)  # для «Заморожено»: последний публичный комментарий исполнителя
     handled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # реакция портала на закрытие задачи в Jira отработала
@@ -74,9 +76,13 @@ class ServiceRequest(Base, TimestampMixin):
             return None
         if self.status_category == "done" and self.resolution == "Rejected":
             return REJECTED
-        if self.workflow_status in ("Backlog", "To Do") and self.was_taken:
+        if self.workflow_status in NOT_TAKEN and self.was_taken and not self.assigned:
             return TAKEN_BACK
         return CUSTOMER_STATUS.get(self.workflow_status, self.status)
+
+    @property
+    def is_taken(self) -> bool:
+        return self.workflow_status not in NOT_TAKEN or self.assigned
 
     @property
     def can_cancel(self) -> bool:

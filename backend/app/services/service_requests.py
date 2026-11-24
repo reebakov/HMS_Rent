@@ -23,6 +23,7 @@ from app.models import (
     VirtualMachine,
     VmStatus,
 )
+from app.models.service_request import NOT_TAKEN
 from app.schemas.service_request import BuildCreate, RequestOut
 from app.services import departments, notifications, runtime, term_limit
 from app.services.access import ensure_access, ensure_external_rental, mine_or_team
@@ -343,9 +344,10 @@ async def sync_status(req: ServiceRequest) -> None:
     req.last_checked_at = datetime.now(timezone.utc)
     track_freeze(req, req.last_checked_at)
     try:
-        if req.workflow_status in ("Backlog", "To Do") and not req.was_taken or req.status_category == "done" and req.resolution is None:
-            details = await sd.get_details(req.issue_key)
+        if req.workflow_status in NOT_TAKEN or req.status_category == "done" and req.resolution is None:
+            details = await sd.get_details(req.issue_key)  # назначение исполнителя меняется без смены статуса — читаем каждый опрос
             req.was_taken = req.was_taken or details.taken
+            req.assigned = details.assigned
             req.resolution = details.resolution
         req.status_note = await last_staff_comment(req.issue_key) if req.workflow_status == "Frozen" else None
     except sd.ServiceDeskError as exc:

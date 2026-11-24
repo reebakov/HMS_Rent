@@ -553,6 +553,16 @@ async def test_customer_status_uses_history_and_resolution(status, category, tak
     assert req.customer_status == shown
 
 
+@pytest.mark.parametrize("assigned, taken, shown", [
+    (True, False, "Принят"),  # назначили, но не брали в работу
+    (True, True, "Принят"),  # брали, вернули в To Do, но исполнитель остался на задаче — «снято» неверно
+    (False, True, "Снято с исполнителя"),
+])
+async def test_assignee_keeps_task_from_being_taken_back(assigned, taken, shown):
+    req = ServiceRequest(status="To Do", status_category="new", assigned=assigned, was_taken=taken)
+    assert (req.is_taken, req.customer_status) == (assigned, shown)
+
+
 async def test_customer_note_only_for_frozen():
     assert ServiceRequest(status="Frozen", status_note="Ждём SSD").customer_note == "Ждём SSD"
     assert ServiceRequest(status="In Progress", status_note="Ждём SSD").customer_note is None
@@ -571,10 +581,24 @@ async def test_refresh_open_backlog_after_work_is_taken_back(session, env, sd):
 
 async def test_refresh_open_taken_flag_is_kept(session, env, sd):
     req = await add_req(session, env.owner, key="HMS-7", status="Backlog", status_category="new", was_taken=True)
-    sd.status = real_sd.SdStatus("Backlog", "new")
+    sd.status = real_sd.SdStatus("Backlog", "new")  # в истории Jira уже ничего нового: флаг не сбрасывается
     await svc.refresh_open(session)
-    assert sd.details_calls == []  # уже известно: историю не читаем
     assert (await fresh(req.id)).was_taken is True
+
+
+async def test_refresh_open_follows_assignee_without_status_change(session, env, sd):
+    """Исполнителя назначают и снимают, не трогая статус: читаем его на каждом опросе, пока задача в Backlog или To Do."""
+    req = await add_req(session, env.owner, key="HMS-7", status="To Do", status_category="new")
+    sd.status = real_sd.SdStatus("To Do", "new")
+    sd.details = real_sd.SdDetails(taken=False, resolution=None, assigned=True)
+    await svc.refresh_open(session)
+    assert (await fresh(req.id)).assigned is True
+    async with SessionLocal() as other:
+        (await other.get(ServiceRequest, req.id)).last_checked_at = None
+        await other.commit()
+    sd.details = real_sd.SdDetails(taken=False, resolution=None)
+    await svc.refresh_open(session)
+    assert (await fresh(req.id)).assigned is False
 
 
 async def test_refresh_open_frozen_keeps_last_staff_comment(session, env, sd):

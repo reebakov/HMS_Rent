@@ -275,6 +275,7 @@ class SdDetails:
     taken: bool  # задача хоть раз была «В работе»: нужно, чтобы отличить «Принят» от «Снято с исполнителя»
     resolution: str | None
     closed_by: tuple[str, str] | None = None  # (логин, почта) того, кто последним перевёл задачу в закрытый статус
+    assigned: bool = False  # на задачу назначен исполнитель: для портала она взята, даже если ещё не «В работе»
 
 
 def _history_taken(issue: dict) -> bool:
@@ -298,14 +299,15 @@ def _history_closed_by(issue: dict) -> tuple[str, str] | None:
 
 
 async def get_details(issue_key: str) -> SdDetails:
-    """Резолюция и история статусов задачи (REST Jira, не Service Desk API: там истории нет)."""
+    """Резолюция, исполнитель и история статусов задачи (REST Jira, не Service Desk API: там истории нет)."""
     async with _client(JIRA_API) as http:
-        resp = await _send(http, "GET", f"/issue/{issue_key}", params={"fields": "resolution", "expand": "changelog"})
+        resp = await _send(http, "GET", f"/issue/{issue_key}", params={"fields": "resolution,assignee", "expand": "changelog"})
         if resp.status_code >= 400:
             raise ServiceDeskError(_error(resp))
         issue = _json_object(resp)
-    return SdDetails(taken=_history_taken(issue), resolution=((issue.get("fields") or {}).get("resolution") or {}).get("name"),
-                     closed_by=_history_closed_by(issue))
+    fields = issue.get("fields") or {}
+    return SdDetails(taken=_history_taken(issue), resolution=(fields.get("resolution") or {}).get("name"),
+                     closed_by=_history_closed_by(issue), assigned=bool(fields.get("assignee")))
 
 
 async def update_issue(issue_key: str, fields: dict) -> None:

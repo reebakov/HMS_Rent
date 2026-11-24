@@ -312,6 +312,17 @@ async def test_snapshot_shows_spent_limit_and_state(session, make_user, clock, c
     assert (n.taken, n.not_taken_late, n.frozen) == (False, True, False)  # не взята дольше часа
 
 
+async def test_task_with_assignee_counts_as_taken(session, make_user, clock, channel):
+    """Исполнитель назначен, но «В работе» не нажали: не «Не взята» и без сообщения в канал."""
+    req = await task(session, make_user, created=at(27, 10), key="DR-1", status="To Do", assigned=True)
+    clock(at(27, 12))
+    n = (await snap(session))["DR-1"]
+    assert (n.taken, n.not_taken_late) == (True, False)
+    await norms.check(session)
+    assert not any("не взята" in t for t in texts(channel))
+    assert (await fresh(req.id)).take_alerted_at is None
+
+
 @pytest.mark.parametrize("now, state", [(at(27, 15), "ok"), (at(27, 16), "warning"), (at(27, 17, 59), "warning"), (at(28, 10, 30), "overdue")])
 async def test_snapshot_state_follows_share_of_norm(session, make_user, clock, channel, now, state):
     await task(session, make_user, created=at(27, 10), key="DR-1", status="In Progress", category="indeterminate")
