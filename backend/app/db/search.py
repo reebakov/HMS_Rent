@@ -1,7 +1,8 @@
 from sqlalchemy import ColumnElement, or_
+from sqlalchemy.orm import QueryableAttribute
 
 
-def ilike_any(query: str, *columns: ColumnElement) -> ColumnElement[bool]:
+def ilike_any(query: str, *columns: ColumnElement | QueryableAttribute) -> ColumnElement[bool]:
     """Подстрока без учёта регистра хотя бы в одной из колонок.
 
     «%», «_» и «\\» в запросе ищутся буквально (autoescape), а не работают как маски LIKE:

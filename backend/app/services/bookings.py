@@ -25,6 +25,7 @@ from app.services import departments, overdue, runtime, service_requests, term_l
 from app.services.access import ensure_access, ensure_external_rental, mine_or_team
 from app.services.catalog import natural_key
 from app.services.events import add_event
+from app.services.locks import lock_row
 from app.services.orders import next_order_number, requester_name
 from app.services.pools import pool_visible, portal_status
 from app.services.writeback import push_pending
@@ -105,22 +106,20 @@ async def create_booking(session: AsyncSession, user: User, data: BookingCreate)
     fresh = await _fresh_from_insight(peek) if peek and not peek.is_archived and peek.status == ComputerStatus.available else None
 
     # FOR UPDATE: два человека не смогут одновременно забронировать один ПК
-    comp = await session.scalar(
-        select(Computer).where(Computer.id == data.computer_id).with_for_update(of=Computer)
-        .execution_options(populate_existing=True)
-    )
-    if comp is None or comp.is_archived:
+    comp = await lock_row(session, Computer, data.computer_id, "Компьютер не найден")
+    if comp.is_archived:
         raise NotFound("Компьютер не найден")
     if not pool_visible(comp.pool, user):
         raise NotFound("Этот компьютер сейчас не выдаётся")
     if comp.status != ComputerStatus.available:
         raise Conflict(f"{comp.name} уже занят или недоступен")
-    fresh_status = portal_status(get_mapping(), fresh.insight_status, comp.pool.name if comp.pool else None) if fresh else None
-    if fresh is not None and fresh_status != ComputerStatus.available:
-        # в Jira ПК успели занять руками, а синхронизация ещё не дошла — обновляем и не даём бронировать
-        comp.insight_status, comp.status = fresh.insight_status, fresh_status
-        await session.commit()
-        raise Conflict(f"{comp.name} уже занят в Insight (статус «{fresh.insight_status}»)")
+    if fresh is not None:
+        fresh_status = portal_status(get_mapping(), fresh.insight_status, comp.pool.name if comp.pool else None)
+        if fresh_status != ComputerStatus.available:
+            # в Jira ПК успели занять руками, а синхронизация ещё не дошла — обновляем и не даём бронировать
+            comp.insight_status, comp.status = fresh.insight_status, fresh_status
+            await session.commit()
+            raise Conflict(f"{comp.name} уже занят в Insight (статус «{fresh.insight_status}»)")
     dept, until, longer = await _check_order_fields(session, user, data)
 
     order_number = await next_order_number(session)  # берём номер в последнюю очередь, чтобы не плодить пропуски
@@ -172,18 +171,11 @@ def _denied(action: str) -> str:
 
 async def _lock_active(session: AsyncSession, user: User, booking_id: int, action: str) -> tuple[Booking, Computer]:
     """Активная бронь и её ПК под блокировкой; менять её может арендатор, участник его команды или администратор."""
-    booking = await session.scalar(
-        select(Booking).where(Booking.id == booking_id).with_for_update(of=Booking)
-        .execution_options(populate_existing=True)
-    )
-    if booking is None:
-        raise NotFound("Бронирование не найдено")
+    booking = await lock_row(session, Booking, booking_id, "Бронирование не найдено")
     ensure_access(user, booking.user_id, booking.department_id, _denied(action))
     if booking.status != BookingStatus.active:
         raise Conflict("Бронирование уже закрыто")
-    comp = await session.scalar(
-        select(Computer).where(Computer.id == booking.computer_id).with_for_update(of=Computer)
-    )
+    comp = await lock_row(session, Computer, booking.computer_id, "Компьютер не найден")
     return booking, comp
 
 
@@ -246,13 +238,11 @@ async def return_external(session: AsyncSession, user: User, computer_id: int, c
     """Возврат ПК, выданного отделу мимо портала. Брони не было, поэтому в журнале появляется уже закрытая бронь
     (отметка «выдан вне портала»): дальше всё как у обычного возврата — ПК ждёт очистки диска у исполнителя, задача
     «Возврат ПК» создаётся фоном."""
-    comp = await session.scalar(
-        select(Computer).where(Computer.id == computer_id).with_for_update(of=Computer)
-        .execution_options(populate_existing=True)
-    )
-    ensure_external_rental(user, comp, _denied(RETURN_ACTION))
+    comp = await lock_row(session, Computer, computer_id, "Компьютер не найден")
+    comp = ensure_external_rental(user, comp, _denied(RETURN_ACTION))
     now = datetime.now(timezone.utc)
     dept = comp.department
+    assert dept is not None  # ensure_external_rental проверил отдел
     booking = Booking(
         computer_id=comp.id, department_id=dept.id, user_id=user.id, order_number=await next_order_number(session),
         requester_name=requester_name(user), requester_nick=user.username, comment="Выдан вне портала, возврат оформлен в портале",
@@ -336,7 +326,8 @@ async def list_external_rentals(session: AsyncSession, user: User) -> list[Exter
             Computer.is_archived.is_(False), Computer.is_virtual.is_(False),
         )
     )).unique().all()
-    return [ExternalRentalOut(computer=c, department=c.department, usage_until=c.usage_until, ip_address=c.ip_address)
+    return [ExternalRentalOut.model_validate(
+                {"computer": c, "department": c.department, "usage_until": c.usage_until, "ip_address": c.ip_address})
             for c in sorted(rows, key=lambda c: natural_key(c.name))]
 
 
