@@ -38,6 +38,9 @@ class FakeVSphere:
         self.free_disk_gb = 5000
         self.existing: dict[str, VmInfo] = {}
         self.ip: str | None = "10.0.0.5"
+        self.power_state = "poweredOn"
+        self.status_calls: list[list[str]] = []  # moid-ы каждого чтения состояния: один вызов = один сеанс vCenter
+        self.status_error: Exception | None = None
 
     def create_vm(self, name, cpu, ram_gb, disk_gb, annotation, template_name=None, customization_spec=None):
         self.created.append((name, cpu, ram_gb, disk_gb, annotation))
@@ -62,8 +65,11 @@ class FakeVSphere:
             raise err
         self.annotations.append((moid, annotation))
 
-    def vm_status(self, moid):
-        return VmInfo(moid=moid, name="x", power_state="poweredOn", ip_address=self.ip)
+    def vm_statuses(self, moids):
+        self.status_calls.append(list(moids))
+        if self.status_error:
+            raise self.status_error
+        return {moid: VmInfo(moid=moid, name="x", power_state=self.power_state, ip_address=self.ip) for moid in moids}
 
     def find_vm(self, name):
         return self.existing.get(name)
@@ -74,6 +80,15 @@ def vsphere(monkeypatch):
     fake = FakeVSphere()
     monkeypatch.setattr(vm_jobs, "vsphere", fake)
     return fake
+
+
+@pytest.fixture(autouse=True)
+def ip_clock(monkeypatch):
+    """Время для перечитывания IP: управляется тестом, состояние модуля сбрасывается между тестами."""
+    clock = SimpleNamespace(now=1000.0)
+    monkeypatch.setattr(vm_jobs, "monotonic", lambda: clock.now)
+    monkeypatch.setattr(vm_jobs, "_next_recheck", 0.0)
+    return clock
 
 
 @pytest.fixture(autouse=True)
@@ -648,6 +663,63 @@ async def test_refresh_ips_fills_missing_ip(session, vm_on, ctx, vsphere, notify
     vsphere.ip = "10.1.1.1"
     await vm_jobs.refresh_ips(session)
     assert (await status_of(session, vm)).ip_address == "10.1.1.1"
+
+
+async def ready_vm(session, ctx, vsphere):
+    """Готовая ВМ с адресом 10.0.0.5; пометка записи в Insight снята, чтобы видеть, что её поставили заново."""
+    vm = await request(session, ctx)
+    await vm_jobs.create_next(session)
+    vm = await status_of(session, vm)
+    vm.insight_pending = False
+    await session.commit()
+    vsphere.status_calls.clear()
+    return vm
+
+
+async def test_refresh_ips_picks_up_changed_dhcp_address(session, vm_on, ctx, vsphere, ip_clock):
+    vm = await ready_vm(session, ctx, vsphere)
+    vsphere.ip = "10.0.0.77"
+    await vm_jobs.refresh_ips(session)
+    vm = await status_of(session, vm)
+    assert vm.ip_address == "10.0.0.77" and vm.insight_pending  # новый адрес уйдёт и в Insight
+
+
+async def test_refresh_ips_rereads_known_addresses_only_every_few_minutes(session, vm_on, ctx, vsphere, ip_clock):
+    await ready_vm(session, ctx, vsphere)
+    await vm_jobs.refresh_ips(session)  # первый проход после старта воркера читает всё
+    ip_clock.now += vm_jobs.IP_RECHECK_SEC - 1
+    await vm_jobs.refresh_ips(session)  # адрес известен, срок не вышел — vCenter не трогаем
+    assert len(vsphere.status_calls) == 1
+    ip_clock.now += 1
+    await vm_jobs.refresh_ips(session)
+    assert len(vsphere.status_calls) == 2
+
+
+async def test_refresh_ips_reads_all_vms_in_one_vcenter_session(session, vm_on, ctx, vsphere):
+    for _ in range(2):  # больше двух ВМ на человека конструктор не даёт
+        await request(session, ctx)
+        await vm_jobs.create_next(session)
+    vsphere.status_calls.clear()
+    await vm_jobs.refresh_ips(session)
+    assert len(vsphere.status_calls) == 1 and len(vsphere.status_calls[0]) == 2
+
+
+async def test_refresh_ips_keeps_last_known_address_when_vcenter_has_none(session, vm_on, ctx, vsphere):
+    vm = await ready_vm(session, ctx, vsphere)
+    vsphere.ip, vsphere.power_state = None, "poweredOff"  # ВМ выключили: Tools адреса не отдают
+    await vm_jobs.refresh_ips(session)
+    vm = await status_of(session, vm)
+    assert vm.ip_address == "10.0.0.5" and vm.power_state == "poweredOff" and not vm.insight_pending
+
+
+async def test_refresh_ips_vcenter_down_changes_nothing_and_retries_next_round(session, vm_on, ctx, vsphere, caplog):
+    vm = await ready_vm(session, ctx, vsphere)
+    vsphere.status_error = VSphereError("vCenter недоступен")
+    await vm_jobs.refresh_ips(session)
+    assert (await status_of(session, vm)).ip_address == "10.0.0.5" and "IP ВМ" in caplog.text
+    vsphere.status_error, vsphere.ip = None, "10.0.0.9"
+    await vm_jobs.refresh_ips(session)  # срок перечитывания не сдвинулся: повтор сразу, а не через 5 минут
+    assert (await status_of(session, vm)).ip_address == "10.0.0.9"
 
 
 async def test_recover_creating(session, vm_on, ctx, vsphere):
