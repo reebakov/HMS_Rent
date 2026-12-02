@@ -19,4 +19,5 @@ EXPOSE 8000
 
 # Миграции применяются при каждом старте (идемпотентно), затем поднимается API. exec: uvicorn становится PID 1 и получает
 # SIGTERM от docker stop; иначе sh его глотает, остановка (выкатка) ждёт 10 с и убивает backend вместе с запросами
+# Один процесс uvicorn, `--workers` не добавлять: троттлинг входов и кэш настроек живут в памяти процесса (docs/ARCHITECTURE.md)
 CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers"]
