@@ -61,6 +61,7 @@ hms-rent/
 ├── .env.example              # все настройки с комментариями
 ├── Makefile                  # make up / test / test-frontend / dev-*
 ├── scripts/deploy.sh         # выкатка на сервере: образы, дамп БД, перезапуск, автооткат
+├── scripts/backup.sh         # дамп БД с ротацией (его зовут deploy.sh и таймер systemd из scripts/systemd/)
 ├── scripts/release_version.sh    # версия сервиса 1.<feat>.<fix> по истории git (CI вшивает её в frontend, показывается в «?»)
 ├── scripts/check_env_example.py  # CI: каждая настройка из config.py есть в .env.example
 ├── deploy/nginx/tls.conf     # nginx в режиме HTTPS (server-блоки с TLS; locations берёт из frontend/nginx/app.inc)
@@ -134,7 +135,7 @@ sudo ./scripts/deploy.sh --redeploy # перезапустить текущий 
 ```
 
 Скрипт проверяет чистоту дерева, **сначала подтягивает образы** (если CI ещё не закончил, останавливается, ничего не
-тронув), делает дамп БД в `/var/backups/hms-rent` (хранит 14 последних), обновляет код fast-forward-ом (compose-файл,
+тронув), делает дамп БД (`scripts/backup.sh`, `/var/backups/hms-rent`, хранит 14 последних; ночной дамп по таймеру — `docs/BACKUP.md`), обновляет код fast-forward-ом (compose-файл,
 `backend/config`, сам скрипт) и перезапускает `backend`, затем `worker` и `frontend`. После запуска ждёт `/api/health`.
 Если сервис не поднялся, возвращает прежний коммит и его образы. `.env` и данные БД не трогает; миграции применяет
 backend при старте. Откат на конкретный коммит: `sudo ./scripts/deploy.sh --force-ref --ref <sha>`.

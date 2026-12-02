@@ -13,7 +13,7 @@
 - [ ] `ENVIRONMENT=prod`, `AUTH_DEV_ENABLED=false`, свой `SECRET_KEY`, `COOKIE_SECURE=true`, права `.env` — 600.
 - [ ] `DISPLAY_TIMEZONE` — имя IANA (`Asia/Novosibirsk`): с неизвестным именем портал не стартует, выкатка откатится сама.
 - [ ] HTTPS работает, сертификат действует (до 20.03.2027; дата продления в календаре — 20.02.2027).
-- [ ] Бэкап БД создаётся при выкатке: каталог `/var/backups/hms-rent`, последние 14, права `700`/`600`.
+- [ ] Бэкап БД создаётся при выкатке и по ночному таймеру (`docs/BACKUP.md`): каталог `/var/backups/hms-rent`, последние 14, права `700`/`600`; `systemctl list-timers hms-rent-backup.timer` показывает следующий запуск.
 - [ ] Откат известен: `sudo ./scripts/deploy.sh --force-ref --ref <sha>`; миграции откат кода не отменяет
   (`README.md`, «Деплой на сервер»).
 
