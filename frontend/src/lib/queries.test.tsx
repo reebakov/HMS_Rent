@@ -109,6 +109,7 @@ describe('запросы на чтение', () => {
     ['useMyVms', () => q.useMyVms(), '/vms/my'],
     ['useAppSettings', () => q.useAppSettings(), '/admin/settings'],
     ['useAdminUsers', () => q.useAdminUsers(), '/admin/users'],
+    ['useApiTokens', () => q.useApiTokens(), '/admin/tokens'],
     ['useVmOptions', () => q.useVmOptions(), '/vms/options'],
   ] as [string, () => unknown, string][])('%s: GET %s', async (_n, useIt, path) => {
     hook(useIt)
@@ -300,6 +301,17 @@ describe('сохранение сущностей: создание или об�
     await act(() => result.current.mutateAsync({ id: 8, department_id: null }))
     expect(api.patch).toHaveBeenCalledWith('/admin/users/8', { department_id: null })
     expect(spy.mock.calls.map(([f]) => (f as { queryKey: unknown[] }).queryKey)).toEqual([['admin', 'users'], ['admin', 'users']])
+  })
+
+  it('useCreateApiToken и useRevokeApiToken: POST, DELETE и обновление списка токенов', async () => {
+    const spy = vi.spyOn(client, 'invalidateQueries')
+    const create = hook(() => q.useCreateApiToken())
+    await act(() => create.result.current.mutateAsync({ name: 'CI', expires_in_days: 90 }))
+    expect(api.post).toHaveBeenCalledWith('/admin/tokens', { name: 'CI', expires_in_days: 90 })
+    const revoke = hook(() => q.useRevokeApiToken())
+    await act(() => revoke.result.current.mutateAsync(5))
+    expect(api.del).toHaveBeenCalledWith('/admin/tokens/5')
+    expect(spy.mock.calls.map(([f]) => (f as { queryKey: unknown[] }).queryKey)).toEqual([['admin', 'tokens'], ['admin', 'tokens']])
   })
 
   it('useSaveSettings: PATCH и инвалидация admin + vm-options', async () => {

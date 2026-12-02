@@ -7,7 +7,7 @@ from app.core.config import settings
 from app.core.security import decode_session_token
 from app.db.session import get_session
 from app.models import User
-from app.services import runtime
+from app.services import api_tokens, runtime
 from app.services.users import sso_role
 
 DB = Annotated[AsyncSession, Depends(get_session)]
@@ -26,8 +26,24 @@ def apply_role(user: User) -> User:
     return user
 
 
+async def _token_user(request: Request, session: DB, value: str) -> User:
+    """Вход по API-токену администратора: права владельца на сегодня (роль считается на каждом запросе), только чтение."""
+    await runtime.load(session)
+    user = await api_tokens.authenticate(session, value)
+    if user is None or not user.is_active:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Недействительный или просроченный токен")
+    if not apply_role(user).is_admin:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Токен действует, только пока его владелец — администратор")
+    if request.method not in SAFE_METHODS:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Токен только для чтения: изменения доступны в браузере")
+    return user
+
+
 async def get_real_user(request: Request, session: DB) -> User:
-    """Тот, кто вошёл в портал (по сессионной cookie), даже если включён режим просмотра чужими глазами."""
+    """Тот, кто вошёл в портал (по сессионной cookie или API-токену), даже если включён режим просмотра чужими глазами."""
+    scheme, _, value = request.headers.get("authorization", "").partition(" ")
+    if scheme.lower() == "bearer":
+        return await _token_user(request, session, value.strip())
     token = request.cookies.get(settings.cookie_name)
     payload = decode_session_token(token) if token else None
     if not payload:

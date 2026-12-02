@@ -725,3 +725,18 @@ export interface NotificationList {
   items: UserNotification[]
   unread: number // всего непрочитанных, а не только в items
 }
+
+// ---------- API-токены администратора ----------
+
+export interface ApiToken {
+  id: number
+  name: string
+  prefix: string
+  created_at: string
+  expires_at: string
+  last_used_at: string | null
+}
+
+export interface ApiTokenCreated extends ApiToken {
+  token: string // значение приходит только при создании
+}

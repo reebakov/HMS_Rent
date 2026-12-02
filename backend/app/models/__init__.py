@@ -1,4 +1,5 @@
 """Импорт всех моделей в одном месте — нужен Alembic и остальному коду."""
+from app.models.api_token import ApiToken
 from app.models.booking import Booking, BookingExtension, TermRequest
 from app.models.computer import Computer
 from app.models.department import Department
@@ -22,6 +23,7 @@ from app.models.user import User
 from app.models.vm import AppSetting, VirtualMachine
 
 __all__ = [
+    "ApiToken",
     "AppSetting",
     "AssetEvent",
     "Booking",

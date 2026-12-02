@@ -2,9 +2,11 @@
 from fastapi import APIRouter, HTTPException
 
 from app.api.deps import DB, AdminUser
+from app.models import ApiToken
+from app.schemas.api_token import ApiTokenCreate, ApiTokenCreated, ApiTokenOut
 from app.schemas.settings import SettingsOut
 from app.schemas.user import UserAdminOut, UserCreate, UserUpdate
-from app.services import runtime, users, vms
+from app.services import api_tokens, runtime, users, vms
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -28,6 +30,24 @@ async def patch_settings(data: dict, _: AdminUser, session: DB) -> SettingsOut:
 @router.post("/vsphere/check")
 async def vsphere_check(_: AdminUser) -> dict:
     return await vms.check_vcenter()
+
+
+# ---------- API-токены ----------
+
+@router.get("/tokens", response_model=list[ApiTokenOut])
+async def list_tokens(admin: AdminUser, session: DB) -> list[ApiToken]:
+    return await api_tokens.list_for(session, admin)
+
+
+@router.post("/tokens", response_model=ApiTokenCreated, status_code=201)
+async def create_token(data: ApiTokenCreate, admin: AdminUser, session: DB) -> ApiTokenCreated:
+    row, value = await api_tokens.create(session, admin, data.name, data.expires_in_days)
+    return ApiTokenCreated(**ApiTokenOut.model_validate(row).model_dump(), token=value)
+
+
+@router.delete("/tokens/{token_id}", status_code=204)
+async def revoke_token(token_id: int, admin: AdminUser, session: DB) -> None:
+    await api_tokens.revoke(session, admin, token_id)
 
 
 # ---------- Сотрудники ----------
