@@ -7,13 +7,13 @@
 #   --redeploy   без git fetch/merge перезапустить текущий коммит (например, при переходе со сборки на сервере на образы)
 #   --ref X      выкатить указанный коммит или ветку (по умолчанию origin/<текущая ветка>)
 #   --force-ref  разрешить выкатить коммит, не являющийся продолжением текущего (откат: --force-ref --ref <прежний sha>)
-#   Параметры окружения: IMAGE_REPO, BACKUP_DIR, BACKUP_KEEP, HEALTH_TIMEOUT.
+#   Параметры окружения: IMAGE_REPO, BACKUP_DIR, BACKUP_KEEP, HEALTH_TIMEOUT (дамп делает scripts/backup.sh).
 set -Eeuo pipefail
 
 main() {
   # значение по умолчанию задаём в самом local: «local X» без значения затенил бы одноимённую переменную окружения
   local BACKUP_DIR="${BACKUP_DIR:-/var/backups/hms-rent}"   # куда класть дампы
-  local BACKUP_KEEP="${BACKUP_KEEP:-14}"                    # сколько последних дампов хранить
+  export BACKUP_DIR BACKUP_KEEP="${BACKUP_KEEP:-14}"        # сколько последних дампов хранить; читает backup.sh
   local HEALTH_TIMEOUT="${HEALTH_TIMEOUT:-180}"             # сколько секунд ждать запуска
   local ROOT COMPOSE_FILE="docker-compose.prod.yml" DRY_RUN=0 REDEPLOY=0 REF="" FORCE_REF=0
   ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -133,15 +133,9 @@ main() {
 
   # ---------- 4. Бэкап БД ----------
   log "Бэкап БД"
-  dc ps --status running --services | grep -qx db \
-    || die "контейнер db не запущен — бэкап невозможен. Первый запуск стека: IMAGE_TAG=<sha> docker compose -f $COMPOSE_FILE up -d"
-  DUMP="$BACKUP_DIR/hmsrent_$(date +%F_%H%M%S)_${PREV:0:7}.sql.gz"
-  (umask 077; dc exec -T db pg_dump -U hmsrent hmsrent | gzip > "$DUMP") || { rm -f "$DUMP"; die "pg_dump завершился с ошибкой"; }
-  [[ -s "$DUMP" && "$(gzip -dc "$DUMP" | wc -c)" -gt 0 ]] || { rm -f "$DUMP"; die "бэкап пустой, выкатка отменена"; }
-  echo "Бэкап: $DUMP ($(du -h "$DUMP" | cut -f1))"
-  # shellcheck disable=SC2012  # имена дампов формирует сам скрипт
-  ls -1t "$BACKUP_DIR"/hmsrent_*.sql.gz 2>/dev/null | tail -n +"$((BACKUP_KEEP + 1))" | xargs -r rm -f
-  chmod 600 "$BACKUP_DIR"/hmsrent_*.sql.gz 2>/dev/null || true   # заодно закрываем дампы, сделанные прежними версиями скрипта
+  "$ROOT/scripts/backup.sh" "${PREV:0:7}" || die "бэкап не удался, выкатка отменена"
+  # shellcheck disable=SC2012  # имена дампов формирует backup.sh
+  DUMP="$(ls -1t "$BACKUP_DIR"/hmsrent_*.sql.gz | head -n 1)"  # только что созданный дамп: для сообщений об откате
 
   # ---------- 5. Выкатка ----------
   backend_healthy() {  # healthcheck контейнера backend: к этому моменту применены миграции

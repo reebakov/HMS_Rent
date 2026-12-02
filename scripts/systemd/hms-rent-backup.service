@@ -1,0 +1,9 @@
+[Unit]
+Description=Дамп БД HMS Rent
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+# путь — каталог клона проекта на сервере; параметры BACKUP_DIR и BACKUP_KEEP задаются строкой Environment=
+ExecStart=/opt/hms-rent/scripts/backup.sh timer

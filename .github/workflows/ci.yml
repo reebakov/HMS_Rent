@@ -50,11 +50,12 @@ jobs:
       IMAGE_TAG: ci
     steps:
       - uses: actions/checkout@v4
-      - name: Синтаксис и shellcheck deploy.sh
+      - name: Синтаксис и shellcheck скриптов
         run: |
           bash -n scripts/deploy.sh
+          bash -n scripts/backup.sh
           bash -n scripts/release_version.sh
-          shellcheck scripts/deploy.sh scripts/release_version.sh   # shellcheck есть на ubuntu-latest
+          shellcheck scripts/deploy.sh scripts/backup.sh scripts/release_version.sh   # shellcheck есть на ubuntu-latest
       - name: Все настройки Settings описаны в .env.example
         run: python3 scripts/check_env_example.py
       - name: docker compose config (разработка, прод, прод с HTTPS)

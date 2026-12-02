@@ -1,0 +1,11 @@
+[Unit]
+Description=Ночной дамп БД HMS Rent
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+RandomizedDelaySec=10min
+# сервер был выключен в 03:30 — дамп снимется при включении
+Persistent=true
+
+[Install]
+WantedBy=timers.target

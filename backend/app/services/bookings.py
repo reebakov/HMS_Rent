@@ -316,8 +316,8 @@ async def list_user_bookings(session: AsyncSession, user: User) -> list[Booking]
 
 
 async def list_external_rentals(session: AsyncSession, user: User) -> list[ExternalRentalOut]:
-    """ПК, выданные отделу сотрудника мимо портала: по «Команде-получателю» из Insight. Только просмотр: брони нет,
-    вернуть или продлить такой ПК в портале нельзя."""
+    """ПК, выданные отделу сотрудника мимо портала: по «Команде-получателю» из Insight. Брони нет, поэтому
+    продлить такой ПК в портале нельзя; вернуть можно (`return_external`)."""
     if user.department_id is None:
         return []
     rows = (await session.scalars(

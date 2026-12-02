@@ -109,7 +109,7 @@ async def create_next(session: AsyncSession) -> bool:
             info = await asyncio.to_thread(
                 vsphere.create_vm, vm.name, vm.cpu, vm.ram_gb, vm.disk_gb, annotation, template, spec,
             )
-        except Exception as exc:  # оставляем в deleting, повторим на следующем круге
+        except Exception as exc:  # повторяем клонирование; после последней попытки ВМ уйдёт в failed
             # недоделанный клон vSphere-клиент убирает сам; по имени здесь не удаляем — оно может быть чужим
             log.exception("Не удалось создать ВМ %s (попытка %d из %d)", vm.name, attempt, CREATE_ATTEMPTS)
             vm.error = str(exc)[:1000]
