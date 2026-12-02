@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from './api'
 import type {
   Booking, BookingBatchCreate, BookingBatchOut, BookingCreate, BookingExtend, Computer, ComputerDetail, ComputerHistory, Department, DepartmentUsage,
-  AdminUserRow, AppSettings, AuthConfig, InventoryPage, InventoryRow, Pool, PoolAssignResult, Stats, SyncInfo, SyncRun,
+  AdminUserRow, ApiToken, ApiTokenCreated, AppSettings, AuthConfig, InventoryPage, InventoryRow, Pool, PoolAssignResult, Stats, SyncInfo, SyncRun,
   Tier, TierSummary, Vm, VmCreate, VmOptions, ServiceRequest, OverdueItem, SyncRunDetails, EventPage, ExtensionOut, RequestDetail, VsphereCheck, TermRequestOut, OrderOptions, BuildCreate,
   ClusterCapacity, IdleServers, VmNumbers, NotificationList, ExecutorBuild, ExecutorBuildIssue, ExternalRental, NormInfo, PoolShort, ExecutorDiagnostic, ExecutorOrder, ExecutorProblem, ExecutorReject, ExecutorResult, ExecutorVm, ExecutorVmReject, ProblemTransition, Replacement,
 } from './types'
@@ -317,6 +317,24 @@ export function useSaveSettings() {
 
 export const useVsphereCheck = () =>
   useMutation({ mutationFn: () => api.post<VsphereCheck>('/admin/vsphere/check') })
+
+export const useApiTokens = () => useQuery({ queryKey: ['admin', 'tokens'], queryFn: () => api.get<ApiToken[]>('/admin/tokens') })
+
+export function useCreateApiToken() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (data: { name: string; expires_in_days: number }) => api.post<ApiTokenCreated>('/admin/tokens', data),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['admin', 'tokens'] }),
+  })
+}
+
+export function useRevokeApiToken() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: number) => api.del(`/admin/tokens/${id}`),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['admin', 'tokens'] }),
+  })
+}
 
 export const useAdminUsers = () =>
   useQuery({ queryKey: ['admin', 'users'], queryFn: () => api.get<AdminUserRow[]>('/admin/users') })

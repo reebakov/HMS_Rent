@@ -21,6 +21,7 @@ vi.mock('@/pages/admin/SyncPage', () => ({ SyncPage: () => <h1>stub:admin-sync</
 vi.mock('@/pages/admin/PoolsPage', () => ({ PoolsPage: () => <h1>stub:admin-pools</h1> }))
 vi.mock('@/pages/admin/EventsPage', () => ({ EventsPage: () => <h1>stub:admin-events</h1> }))
 vi.mock('@/pages/admin/SettingsPage', () => ({ SettingsPage: () => <h1>stub:admin-settings</h1> }))
+vi.mock('@/pages/admin/TokensPage', () => ({ TokensPage: () => <h1>stub:admin-tokens</h1> }))
 vi.mock('@/pages/admin/PeoplePage', () => ({ PeoplePage: () => <h1>stub:admin-people</h1> }))
 vi.mock('@/pages/admin/VmsPage', () => ({ VmsPage: () => <h1>stub:admin-vms</h1> }))
 vi.mock('@/pages/admin/OverduePage', () => ({ OverduePage: () => <h1>stub:admin-overdue</h1> }))
@@ -96,7 +97,7 @@ describe('App: сотрудник', () => {
 
   it.each([
     '/admin', '/admin/inventory', '/admin/pools', '/admin/journal', '/admin/people',
-    '/admin/events', '/admin/sync', '/admin/vms', '/admin/settings',
+    '/admin/events', '/admin/sync', '/admin/vms', '/admin/tokens', '/admin/settings',
   ])('%s не пускает: редирект в каталог', async (route) => {
     mount(route, employee())
     expect(await screen.findByText('stub:catalog')).toBeInTheDocument()
@@ -125,6 +126,7 @@ describe('App: администратор', () => {
     ['/admin/sync', 'stub:admin-sync'],
     ['/admin/vms', 'stub:admin-vms'],
     ['/admin/people', 'stub:admin-people'],
+    ['/admin/tokens', 'stub:admin-tokens'],
     ['/admin/settings', 'stub:admin-settings'],
   ])('%s -> %s', async (route, stub) => {
     mount(route, admin())

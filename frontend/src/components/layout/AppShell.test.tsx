@@ -23,7 +23,7 @@ vi.mock('@/lib/api', async (orig) => ({
 
 const ADMIN_LINKS = [
   'Обзор', 'Инвентаризация', 'Пулы выдачи', 'Журнал выдачи', 'Виртуалки',
-  'Сотрудники и отделы', 'Логи системы', 'Синхронизация', 'Настройки',
+  'Сотрудники и отделы', 'Логи системы', 'Синхронизация', 'API-токены', 'Настройки',
 ]
 
 const mountShell = (route = '/') =>
@@ -100,6 +100,7 @@ describe('AppShell: меню по роли', () => {
     expect(screen.getByText('Администрирование')).toBeInTheDocument()
     for (const label of ADMIN_LINKS) expect(screen.getByRole('link', { name: label })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Обзор' })).toHaveAttribute('href', '/admin')
+    expect(screen.getByRole('link', { name: 'API-токены' })).toHaveAttribute('href', '/admin/tokens')
     expect(screen.getByRole('link', { name: 'Настройки' })).toHaveAttribute('href', '/admin/settings')
     expect(screen.getByText(/администратор$/)).toBeInTheDocument()
   })

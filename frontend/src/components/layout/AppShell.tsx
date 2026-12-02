@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ComponentType, type MouseEvent } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { AlarmClock, ArrowLeftRight, BarChart3, Boxes, ClipboardList, Cloud, Layers, LayoutGrid, Eye, LogOut, Menu, LifeBuoy, MonitorSmartphone, RefreshCw, Settings, Users, Wrench, X, Activity } from 'lucide-react'
+import { AlarmClock, ArrowLeftRight, BarChart3, Boxes, ClipboardList, Cloud, Layers, LayoutGrid, Eye, KeyRound, LogOut, Menu, LifeBuoy, MonitorSmartphone, RefreshCw, Settings, Users, Wrench, X, Activity } from 'lucide-react'
 import { useExecutorOrders, useExecutorProblems, useExecutorReturns, useExecutorVms, useExtensions, useOverdue, useTermRequests } from '@/lib/queries'
 import { canExecute, isOpenProblem, ROLE_LABELS } from '@/lib/dictionaries'
 import { useSeenProblemId } from '@/lib/seen-problems'
@@ -39,6 +39,7 @@ const adminNav: NavItem[] = [
   { to: '/admin/people', label: 'Сотрудники и отделы', icon: Users },
   { to: '/admin/events', label: 'Логи системы', icon: Activity },
   { to: '/admin/sync', label: 'Синхронизация', icon: RefreshCw },
+  { to: '/admin/tokens', label: 'API-токены', icon: KeyRound },
   { to: '/admin/settings', label: 'Настройки', icon: Settings },
 ]
 

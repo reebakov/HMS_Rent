@@ -102,3 +102,5 @@ export const canExecute = (role: UserRole) => role === 'executor' || role === 'a
 
 /** Сколько ПК можно забронировать за раз; то же число — BOOKING_BATCH_LIMIT в backend/app/schemas/booking.py */
 export const BOOKING_BATCH_LIMIT = 10
+
+export const API_TOKEN_DEFAULT_DAYS = 90 // как на сервере (schemas/api_token.py)

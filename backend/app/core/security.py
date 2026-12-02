@@ -38,6 +38,22 @@ def decode_session_token(token: str) -> dict | None:
         return None
 
 
+# ---------- API-токены администраторов ----------
+
+API_TOKEN_PREFIX = "hms_"
+
+
+def hash_api_token(token: str) -> str:
+    """Токен случайный и длинный, поэтому хватает SHA-256: подобрать его по хэшу нельзя, а поиск по индексу быстрый."""
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def new_api_token() -> tuple[str, str]:
+    """(значение токена, его хэш): значение показывается один раз, в базе остаётся только хэш."""
+    token = API_TOKEN_PREFIX + secrets.token_urlsafe(32)
+    return token, hash_api_token(token)
+
+
 # ---------- Пароли (scrypt из стандартной библиотеки) ----------
 
 _SCRYPT = {"n": 2**14, "r": 8, "p": 1}

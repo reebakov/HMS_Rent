@@ -13,6 +13,7 @@ import { SyncPage } from '@/pages/admin/SyncPage'
 import { PoolsPage } from '@/pages/admin/PoolsPage'
 import { EventsPage } from '@/pages/admin/EventsPage'
 import { SettingsPage } from '@/pages/admin/SettingsPage'
+import { TokensPage } from '@/pages/admin/TokensPage'
 import { PeoplePage } from '@/pages/admin/PeoplePage'
 import { VmsPage } from '@/pages/admin/VmsPage'
 import { OverduePage } from '@/pages/admin/OverduePage'
@@ -71,6 +72,7 @@ export default function App() {
         <Route path="admin/vms" element={<RequireAdmin><VmsPage /></RequireAdmin>} />
         <Route path="admin/overdue" element={<RequireAdmin><OverduePage /></RequireAdmin>} />
         <Route path="admin/people" element={<RequireAdmin><PeoplePage /></RequireAdmin>} />
+        <Route path="admin/tokens" element={<RequireAdmin><TokensPage /></RequireAdmin>} />
         <Route path="admin/settings" element={<RequireAdmin><SettingsPage /></RequireAdmin>} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
