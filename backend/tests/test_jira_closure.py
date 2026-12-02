@@ -116,6 +116,57 @@ async def test_done_without_connection_data_keeps_order_and_asks_customer(sessio
     assert len(await _notes()) == 1
 
 
+@pytest.mark.parametrize("os_label, method", [("Windows 11", "RDP"), (None, "RDP"), ("Ubuntu 22.04", "VNC")])
+async def test_done_without_connection_data_fills_it_from_insight(session, env, sd, os_label, method):  # noqa: F811
+    """Закрыли в Jira, данных в портале нет, но IP ПК есть в Insight — портал вносит данные сам."""
+    req = await _task(session, env, env.early)
+    env.early.os_label = os_label
+    (await session.get(Computer, env.early.computer_id)).ip_address = "10.1.2.3"
+    await session.commit()
+    sd.details = real_sd.SdDetails(taken=True, resolution="Done", closed_by=("worker", ""))
+    await jira_closure.apply_closures(session)
+
+    booking = await _fresh(Booking, env.early.id)
+    assert (booking.connection_host, booking.connection_ip, booking.connection_method) == ("A001.ff.local", "10.1.2.3", method)
+    assert booking.prepared_at is not None and booking.prepared_by_id == env.worker.id
+    (note,) = await _notes()
+    assert (note.kind, note.user_id, note.title) == (NotificationKind.pc_ready, env.owner.id, "ПК A001 готов")
+    assert (await _fresh(ServiceRequest, req.id)).handled_at is not None
+
+
+async def test_data_from_insight_without_closer_in_portal_has_no_author(session, env, sd):  # noqa: F811
+    await _task(session, env, env.early)
+    (await session.get(Computer, env.early.computer_id)).ip_address = "10.1.2.3"
+    await session.commit()
+    sd.details = real_sd.SdDetails(taken=True, resolution="Done", closed_by=("stranger", ""))
+    await jira_closure.apply_closures(session)
+    booking = await _fresh(Booking, env.early.id)
+    assert booking.prepared_at is not None and booking.prepared_by_id is None
+
+
+@pytest.mark.parametrize("ip", [None, "не назначен", "10.1.2.3, 10.1.2.4"])
+async def test_done_without_usable_insight_ip_still_asks_customer(session, env, sd, ip):  # noqa: F811
+    await _task(session, env, env.early)
+    (await session.get(Computer, env.early.computer_id)).ip_address = ip
+    await session.commit()
+    sd.details = real_sd.SdDetails(taken=True, resolution="Done", closed_by=("worker", ""))
+    await jira_closure.apply_closures(session)
+    assert (await _fresh(Booking, env.early.id)).prepared_at is None
+    (note,) = await _notes()
+    assert note.body.startswith("Уточните дополнительно, если нужны данные подключения.")
+
+
+async def test_done_with_computer_name_unfit_for_host_asks_customer(session, env, sd):  # noqa: F811
+    await _task(session, env, env.early)
+    comp = await session.get(Computer, env.early.computer_id)
+    comp.name, comp.ip_address = "Сервер 1", "10.1.2.3"
+    await session.commit()
+    sd.details = real_sd.SdDetails(taken=True, resolution="Done", closed_by=("worker", ""))
+    await jira_closure.apply_closures(session)
+    assert (await _fresh(Booking, env.early.id)).prepared_at is None
+    assert len(await _notes()) == 1
+
+
 async def test_done_without_resolution_is_treated_as_done_not_rejected(session, env, sd):  # noqa: F811
     await _task(session, env, env.early)
     sd.details = real_sd.SdDetails(taken=False, resolution=None)  # права на резолюцию нет: ничего не отменяем

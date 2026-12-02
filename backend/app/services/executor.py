@@ -3,9 +3,11 @@
 Первый этап интерфейса исполнителя (DR-15075): заявка Service Desk «подготовить ПК» остаётся задачей для исполнителя
 и ведёт на страницу заказа, а результат вносится в портале, и заказчик видит его в «Моей аренде».
 """
+import re
 from datetime import datetime, timezone
 from ipaddress import IPv4Address
 
+from pydantic import ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -45,6 +47,7 @@ from app.services.events import add_event
 from app.services.pools import pool_visible, visible_pool_ids
 
 LIST_LIMIT = 200
+PC_DOMAIN = "ff.local"  # имя подготовленного ПК по регламенту — A###.ff.local
 
 
 def _insight_ip(raw: str | None) -> str | None:
@@ -52,6 +55,19 @@ def _insight_ip(raw: str | None) -> str | None:
     try:
         return str(IPv4Address((raw or "").strip()))
     except ValueError:
+        return None
+
+
+def insight_result(booking: Booking) -> ExecutorResult | None:
+    """Данные подключения, которые можно взять без исполнителя: IPv4 из Insight, имя `<ПК>.ff.local`, способ по ОС
+    (как подставляет форма результата); без корректного IP — пусто."""
+    ip = _insight_ip(booking.computer.ip_address)
+    if ip is None:
+        return None
+    method = "VNC" if booking.os_label and not re.search("windows", booking.os_label, re.IGNORECASE) else "RDP"
+    try:
+        return ExecutorResult(host=f"{booking.computer.name}.{PC_DOMAIN}", ip=ip, method=method)
+    except ValidationError:  # имя ПК не годится для домена
         return None
 
 
@@ -153,8 +169,9 @@ async def list_orders(session: AsyncSession) -> list[Booking]:
     return list(rows.unique().all())
 
 
-async def save_result(session: AsyncSession, user: User, booking_id: int, data: ExecutorResult) -> Booking:
-    """Данные для подключения к подготовленному ПК; повторная отправка тех же данных ничего не меняет."""
+async def save_result(session: AsyncSession, user: User | None, booking_id: int, data: ExecutorResult) -> Booking:
+    """Данные для подключения к подготовленному ПК; повторная отправка тех же данных ничего не меняет.
+    `user` пуст, если данные внесены порталом (из Insight при закрытии задачи в Jira)."""
     booking = await session.scalar(
         select(Booking).where(Booking.id == booking_id).with_for_update(of=Booking)
         .execution_options(populate_existing=True)
@@ -169,12 +186,12 @@ async def save_result(session: AsyncSession, user: User, booking_id: int, data: 
 
     changed = booking.prepared_at is not None
     booking.connection_host, booking.connection_ip, booking.connection_method = values
-    booking.prepared_at, booking.prepared_by_id = datetime.now(timezone.utc), user.id
+    booking.prepared_at, booking.prepared_by_id = datetime.now(timezone.utc), user.id if user else None
     add_event(
         session,
         computer_id=booking.computer_id,
         booking_id=booking.id,
-        actor_id=user.id,
+        actor_id=user.id if user else None,
         event_type=EventType.prepared,
         message=f"Заказ №{booking.order_number}: {'данные подключения изменены' if changed else 'ПК подготовлен'} — "
                 f"{data.host}, {data.ip}, {data.method}",

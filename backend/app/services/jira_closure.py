@@ -4,7 +4,9 @@
 «подготовить ПК» и «Возврат ПК», которые портал ещё не разобрал (`handled_at`). Рабочие правила:
 * подготовка закрыта с резолюцией Rejected — заказ отклоняется («Закрыто в Jira», комментарий — последний комментарий
   исполнителя);
-* подготовка закрыта иначе, а данных подключения нет — заказ остаётся ждать данных, заказчику уходит уведомление;
+* подготовка закрыта иначе, а данных подключения нет — если у ПК в Insight записан корректный IPv4, портал сам вносит
+  данные подключения (как исполнитель: имя `<ПК>.ff.local`, способ по ОС) и заказчик получает «ПК готов»; без IP заказ
+  остаётся ждать данных, заказчику уходит уведомление;
 * возврат закрыт (не Rejected) — диск считается очищенным, ПК свободен;
 * «сборка по запросу» закрыта с резолюцией Rejected — заказ отклоняется, закрыта иначе, а ПК в портале не выдан — заказчику
   уходит «Уточните дополнительно, если нужны данные подключения»;
@@ -91,6 +93,8 @@ async def _apply(session: AsyncSession, req: ServiceRequest) -> None:
             if rejected:
                 await executor.reject(session, await _closer(session, details.closed_by), booking.id, JIRA_REASON,
                                       comment or NO_COMMENT)
+            elif data := executor.insight_result(booking):
+                await executor.save_result(session, await _closer(session, details.closed_by), booking.id, data)
             else:
                 notifications.work_done_without_data(session, booking, comment)
     elif not rejected and booking.status == BookingStatus.returned:
