@@ -10,6 +10,7 @@ import asyncio
 import logging
 import time
 
+from app import heartbeat
 from app.core.config import settings
 from app.db.session import SessionLocal
 from app.services import jira_closure, norms, overdue, runtime, service_requests, vm_insight, vm_jobs
@@ -51,6 +52,7 @@ async def _insight_loop() -> None:
     next_sync = 0.0
     while True:
         next_sync = await _tick(next_sync)
+        heartbeat.beat()
         await asyncio.sleep(TICK_SEC)
 
 
@@ -63,6 +65,7 @@ async def _repeat(name: str, step) -> None:
 async def main() -> None:
     log.info("Воркер запущен: insight=%s, vSphere=%s", settings.insight_mode,
              settings.vcenter_host if settings.vsphere_configured else "не настроен")
+    heartbeat.beat()  # healthcheck с первых секунд видит живой процесс
     loops = [_insight_loop()]
     if settings.vsphere_configured:
         await _step("Восстановление очереди ВМ", vm_jobs.recover)

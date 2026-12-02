@@ -2,13 +2,22 @@
 Шаги и sleep подменяются, реальных ожиданий нет; настройки читаются из тестовой БД."""
 import asyncio
 import logging
+import os
+import time
 from types import SimpleNamespace
 
 import pytest
 
-from app import worker
+from app import heartbeat, worker
 from app.core.config import settings
 from app.services import jira_closure, norms, overdue, runtime, service_requests, vm_jobs
+
+
+@pytest.fixture(autouse=True)
+def heartbeat_file(tmp_path, monkeypatch):
+    """Пульс пишется во временный файл, а не в /tmp тестовой машины."""
+    monkeypatch.setattr(heartbeat, "FILE", tmp_path / "heartbeat")
+    return heartbeat.FILE
 
 
 @pytest.fixture
@@ -179,3 +188,33 @@ async def test_main_starts_only_insight_loop_without_vsphere(calls, started, mon
     monkeypatch.setattr(settings, "vcenter_host", "")
     await worker.main()
     assert calls == [] and started == ["insight"]
+
+
+async def test_insight_loop_beats_after_each_tick(calls, slept, heartbeat_file):
+    with pytest.raises(StopLoop):
+        await worker._insight_loop()
+    assert heartbeat_file.exists()
+
+
+async def test_main_beats_before_loops_start(calls, started, heartbeat_file, monkeypatch):
+    monkeypatch.setattr(settings, "vcenter_host", "")
+    await worker.main()
+    assert heartbeat_file.exists()  # started подменяет циклы, значит пульс поставил сам main
+
+
+def test_heartbeat_check_fails_without_file(heartbeat_file, capsys):
+    assert heartbeat.age() is None and heartbeat.main() == 1
+    assert "не отмечался" in capsys.readouterr().err
+
+
+def test_heartbeat_check_passes_when_fresh(heartbeat_file):
+    heartbeat.beat()
+    assert heartbeat.main() == 0
+
+
+def test_heartbeat_check_fails_when_stale(heartbeat_file, capsys):
+    heartbeat.beat()
+    old = time.time() - heartbeat.MAX_AGE_SEC - 5
+    os.utime(heartbeat_file, (old, old))
+    assert heartbeat.main() == 1
+    assert "допустимо" in capsys.readouterr().err

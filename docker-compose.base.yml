@@ -43,6 +43,12 @@ services:
   worker:
     <<: *backend-common
     command: ["python", "-m", "app.worker"]
+    healthcheck:  # цикл Insight отмечается в файле на каждом проходе (app/heartbeat.py)
+      test: ["CMD", "python", "-m", "app.heartbeat"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
     depends_on:
       backend:
         condition: service_healthy  # ждём, пока backend применит миграции
