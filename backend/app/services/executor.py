@@ -44,6 +44,7 @@ from app.services import cleaning, notifications, runtime, service_requests
 from app.services.bookings import get_booking, status_after_return
 from app.services.catalog import natural_key
 from app.services.events import add_event
+from app.services.locks import lock_row
 from app.services.pools import pool_visible, visible_pool_ids
 
 LIST_LIMIT = 200
@@ -66,7 +67,7 @@ def insight_result(booking: Booking) -> ExecutorResult | None:
         return None
     method = "VNC" if booking.os_label and not re.search("windows", booking.os_label, re.IGNORECASE) else "RDP"
     try:
-        return ExecutorResult(host=f"{booking.computer.name}.{PC_DOMAIN}", ip=ip, method=method)
+        return ExecutorResult.model_validate({"host": f"{booking.computer.name}.{PC_DOMAIN}", "ip": ip, "method": method})
     except ValidationError:  # имя ПК не годится для домена
         return None
 
@@ -120,9 +121,11 @@ async def _problems_out(session: AsyncSession, requests: list[ServiceRequest]) -
                                                   and not r.vm_id])))).unique()}
     rows = []
     for req in requests:
-        booking, vm, outside = bookings.get(req.booking_id), vms.get(req.vm_id), computers.get(req.computer_id)
+        booking = bookings.get(req.booking_id) if req.booking_id else None
+        vm = vms.get(req.vm_id) if req.vm_id else None
+        outside = computers.get(req.computer_id) if req.computer_id else None
         item = booking or vm
-        rows.append(ExecutorProblemOut(
+        rows.append(ExecutorProblemOut.model_validate(dict(
             id=req.id, issue_key=req.issue_key, issue_url=agent_url(req.issue_key) if req.issue_key else None,
             status=req.status, status_category=req.status_category, error=req.error,
             message=req.description.split(CONTEXT_SEPARATOR, 1)[0], created_at=req.created_at, reporter=req.user,
@@ -131,7 +134,7 @@ async def _problems_out(session: AsyncSession, requests: list[ServiceRequest]) -
             order_number=item.order_number if item else None,
             target_name=booking.computer.name if booking else vm.name if vm else outside.name if outside else "ПК", is_vm=vm is not None,
             booking_id=booking.id if booking else None,
-        ))
+        )))
     return rows
 
 
@@ -172,12 +175,7 @@ async def list_orders(session: AsyncSession) -> list[Booking]:
 async def save_result(session: AsyncSession, user: User | None, booking_id: int, data: ExecutorResult) -> Booking:
     """Данные для подключения к подготовленному ПК; повторная отправка тех же данных ничего не меняет.
     `user` пуст, если данные внесены порталом (из Insight при закрытии задачи в Jira)."""
-    booking = await session.scalar(
-        select(Booking).where(Booking.id == booking_id).with_for_update(of=Booking)
-        .execution_options(populate_existing=True)
-    )
-    if booking is None:
-        raise NotFound("Заказ не найден")
+    booking = await lock_row(session, Booking, booking_id, "Заказ не найден")
     if booking.status != BookingStatus.active:
         raise Conflict("Заказ уже закрыт: ПК вернули")
     values = (data.host, str(data.ip), data.method)
@@ -212,17 +210,10 @@ async def reject(session: AsyncSession, user: User | None, booking_id: int, reas
     комплекта» создаёт маршрут в фоне. Имя исполнителя остаётся только в журнале ПК: заказчику оно не показывается.
     `user` пуст, если заказ закрыт в Jira тем, кого нет в портале.
     """
-    booking = await session.scalar(
-        select(Booking).where(Booking.id == booking_id).with_for_update(of=Booking)
-        .execution_options(populate_existing=True)
-    )
-    if booking is None:
-        raise NotFound("Заказ не найден")
+    booking = await lock_row(session, Booking, booking_id, "Заказ не найден")
     if booking.status != BookingStatus.active:
         raise Conflict("Заказ уже закрыт")
-    comp = await session.scalar(
-        select(Computer).where(Computer.id == booking.computer_id).with_for_update(of=Computer)
-    )
+    comp = await lock_row(session, Computer, booking.computer_id, "Компьютер не найден")
     faulty = reason == FAULTY_REASON
 
     booking.status = BookingStatus.cancelled.value
@@ -259,7 +250,7 @@ async def reject(session: AsyncSession, user: User | None, booking_id: int, reas
 async def list_replacements(session: AsyncSession, booking_id: int) -> list[ReplacementOut]:
     """Свободные ПК той же категории из пулов, видимых команде заказа: на них можно заменить неисправный."""
     booking = await get_booking(session, booking_id)
-    old = await session.get(Computer, booking.computer_id)
+    old = booking.computer
     rows = (await session.scalars(
         select(Computer).where(
             Computer.status == ComputerStatus.available, Computer.is_archived.is_(False), Computer.tier == old.tier,
@@ -277,12 +268,7 @@ async def replace_computer(session: AsyncSession, user: User, booking_id: int, d
     Заказ остаётся тем же (номер, срок, ОС, отдел): новый ПК получает бронь, неисправный уходит в диагностику как при
     «Сервер неисправен» (из пула выводится, создаётся заявка). Заказчик получает уведомление о замене.
     """
-    booking = await session.scalar(
-        select(Booking).where(Booking.id == booking_id).with_for_update(of=Booking)
-        .execution_options(populate_existing=True)
-    )
-    if booking is None:
-        raise NotFound("Заказ не найден")
+    booking = await lock_row(session, Booking, booking_id, "Заказ не найден")
     if booking.status != BookingStatus.active:
         raise Conflict("Заказ уже закрыт")
     if booking.prepared_at is not None:
@@ -360,12 +346,12 @@ async def list_diagnostics(session: AsyncSession) -> list[ExecutorDiagnosticOut]
 async def _diagnostic_out(session: AsyncSession, req: ServiceRequest) -> ExecutorDiagnosticOut:
     computer = await session.get(Computer, req.computer_id)
     pool = await session.get(Pool, req.pool_id) if req.pool_id else None
-    return ExecutorDiagnosticOut(
+    return ExecutorDiagnosticOut.model_validate(dict(
         id=req.id, computer=computer, pool_name=pool.name if pool else None, comment=_comment_of(req),
         created_at=req.created_at, issue_key=req.issue_key,
         issue_url=agent_url(req.issue_key) if req.issue_key else None, status=req.status, error=req.error,
         request_done=req.status_category == "done",
-    )
+    ))
 
 
 async def repair_computer(session: AsyncSession, user: User | None, request_id: int) -> ExecutorDiagnosticOut:
@@ -376,10 +362,7 @@ async def repair_computer(session: AsyncSession, user: User | None, request_id: 
     req = await session.get(ServiceRequest, request_id)
     if req is None or req.kind != ServiceRequestKind.diagnose.value or req.computer_id is None:
         raise NotFound("Диагностика не найдена")
-    comp = await session.scalar(
-        select(Computer).where(Computer.id == req.computer_id).with_for_update(of=Computer)
-        .execution_options(populate_existing=True)
-    )
+    comp = await lock_row(session, Computer, req.computer_id, "Компьютер не найден")
     if comp.status != ComputerStatus.maintenance:
         raise Conflict(f"{comp.name} уже не на диагностике")
     pool = await session.get(Pool, req.pool_id) if req.pool_id else None
@@ -408,7 +391,7 @@ async def _vm_requests(session: AsyncSession, vms: list[VirtualMachine]) -> dict
         select(ServiceRequest).where(ServiceRequest.kind == ServiceRequestKind.prepare.value,
                                      ServiceRequest.vm_id.in_([v.id for v in vms])).order_by(ServiceRequest.id)
     )
-    return {r.vm_id: r for r in requests.unique()}  # при нескольких заявках — последняя
+    return {r.vm_id: r for r in requests.unique() if r.vm_id is not None}  # при нескольких заявках — последняя
 
 
 async def vms_out(session: AsyncSession, vms: list[VirtualMachine]) -> list[ExecutorVmOut]:
@@ -435,12 +418,7 @@ async def list_vm_checks(session: AsyncSession) -> list[ExecutorVmOut]:
 
 async def _lock_checking(session: AsyncSession, vm_id: int) -> VirtualMachine:
     """ВМ на проверке под блокировкой: подтверждение, пересоздание и отклонение не должны гоняться друг с другом."""
-    vm = await session.scalar(
-        select(VirtualMachine).where(VirtualMachine.id == vm_id).with_for_update(of=VirtualMachine)
-        .execution_options(populate_existing=True)
-    )
-    if vm is None:
-        raise NotFound("Виртуалка не найдена")
+    vm = await lock_row(session, VirtualMachine, vm_id, "Виртуалка не найдена")
     if vm.status != VmStatus.checking:
         raise Conflict("ВМ уже не на проверке: её подтвердили, отклонили или удалили")
     return vm
@@ -495,10 +473,7 @@ async def confirm_cleaned(session: AsyncSession, user: User | None, booking_id: 
     booking = await session.get(Booking, booking_id)
     if booking is None:
         raise NotFound("Заказ не найден")
-    comp = await session.scalar(
-        select(Computer).where(Computer.id == booking.computer_id).with_for_update(of=Computer)
-        .execution_options(populate_existing=True)
-    )
+    comp = await lock_row(session, Computer, booking.computer_id, "Компьютер не найден")
     if comp.status != ComputerStatus.cleaning:
         raise Conflict(f"{comp.name} не ждёт очистки")
     new_status = status_after_return(comp)

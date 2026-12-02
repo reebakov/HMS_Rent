@@ -28,6 +28,7 @@ from app.schemas.booking import ExecutorBuildIssue, ExecutorBuildOut, PoolShort
 from app.services import notifications, runtime, service_requests, term_limit
 from app.services.access import ensure_access
 from app.services.events import add_event
+from app.services.locks import lock_row
 from app.services.orders import requester_name
 
 LIST_LIMIT = 200
@@ -36,11 +37,8 @@ CONFIGURATION = re.compile(r"^(?:Сборка|Своя конфигурация)
 
 
 async def _lock(session: AsyncSession, request_id: int, *, for_issue: bool = True) -> ServiceRequest:
-    req = await session.scalar(
-        select(ServiceRequest).where(ServiceRequest.id == request_id).with_for_update(of=ServiceRequest)
-        .execution_options(populate_existing=True)
-    )
-    if req is None or req.kind != ServiceRequestKind.build.value:
+    req = await lock_row(session, ServiceRequest, request_id, "Заказ на сборку не найден")
+    if req.kind != ServiceRequestKind.build.value:
         raise NotFound("Заказ на сборку не найден")
     if req.portal_done_at is not None:
         raise Conflict("Заказ на сборку уже обработан")

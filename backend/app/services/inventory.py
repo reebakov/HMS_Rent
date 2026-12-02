@@ -114,9 +114,9 @@ async def list_inventory(
 
 async def get_stats(session: AsyncSession) -> StatsOut:
     alive = Computer.is_archived.is_(False)
-    by_status = dict((await session.execute(
+    by_status = {status: n for status, n in (await session.execute(
         select(Computer.status, func.count()).where(alive).group_by(Computer.status)
-    )).all())
+    )).all()}
     tier_rows = (await session.execute(
         select(
             Computer.tier,

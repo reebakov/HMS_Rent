@@ -4,8 +4,10 @@ from sqlalchemy import func, select
 
 from app.core.errors import Conflict, Forbidden, NotFound
 from app.db.integrity import conflict_on_integrity_error
-from app.models import AppSetting, Department
+from app.db.session import SessionLocal
+from app.models import AppSetting, Computer, ComputerStatus, Department
 from app.services import access, departments, runtime
+from app.services.locks import lock_row
 
 
 async def test_integrity_error_becomes_conflict_and_session_stays_usable(session, make_department):
@@ -92,3 +94,21 @@ async def test_user_without_team_is_not_member_of_anything(people):
     """Пустой отдел не совпадает ни с каким: иначе все без отдела были бы «одной командой»."""
     assert not access.is_team_member(people["no_team"], people["qa"].id)
     assert access.is_team_member(people["mate"], people["qa"].id)
+
+
+async def test_lock_row_rereads_the_row_changed_by_someone_else(session, make_computer):
+    comp = await make_computer()
+    assert comp.status == ComputerStatus.available  # объект загружен в сессию и запомнен
+    async with SessionLocal() as other:
+        (await other.get(Computer, comp.id)).status = ComputerStatus.maintenance.value
+        await other.commit()
+
+    locked = await lock_row(session, Computer, comp.id, "нет ПК")
+
+    assert locked is comp
+    assert locked.status == ComputerStatus.maintenance  # значение под блокировкой свежее, а не загруженное раньше
+
+
+async def test_lock_row_without_row_raises_not_found_with_given_text(session):
+    with pytest.raises(NotFound, match="Нет такого ПК"):
+        await lock_row(session, Computer, 999_999, "Нет такого ПК")

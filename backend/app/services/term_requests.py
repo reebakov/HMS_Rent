@@ -8,9 +8,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import clock
-from app.core.errors import Conflict, NotFound
+from app.core.errors import Conflict
 from app.models import BookingStatus, TermRequest, TermRequestStatus, User, VmStatus
 from app.services import bookings, notifications, vms
+from app.services.locks import lock_row
 
 APPROVED_COMMENT = "Заявка на срок согласована администратором"
 
@@ -19,7 +20,7 @@ def _is_open(req: TermRequest) -> bool:
     """Заказ ещё жив: ПК не возвращён, ВМ не удаляется и не удалена."""
     if req.vm is not None:
         return req.vm.status not in (VmStatus.deleting, VmStatus.deleted)
-    return req.booking.status == BookingStatus.active
+    return req.booking is not None and req.booking.status == BookingStatus.active
 
 
 async def list_pending(session: AsyncSession) -> list[TermRequest]:
@@ -31,11 +32,7 @@ async def list_pending(session: AsyncSession) -> list[TermRequest]:
 
 
 async def _lock_pending(session: AsyncSession, request_id: int) -> TermRequest:
-    req = await session.scalar(
-        select(TermRequest).where(TermRequest.id == request_id).with_for_update(of=TermRequest)
-    )
-    if req is None:
-        raise NotFound("Заявка не найдена")
+    req = await lock_row(session, TermRequest, request_id, "Заявка не найдена")
     if req.status != TermRequestStatus.pending:
         raise Conflict("Заявка уже обработана")
     return req
@@ -56,6 +53,7 @@ async def approve(session: AsyncSession, admin: User, request_id: int, until: da
     if req.vm_id is not None:
         await vms.apply_term(session, admin, req.vm_id, new, APPROVED_COMMENT)
     else:
+        assert req.booking_id is not None  # заявка — на бронь или на ВМ
         await bookings.apply_term(session, admin, req.booking_id, new, APPROVED_COMMENT)
     _decide(req, admin, TermRequestStatus.approved)
     notifications.term_decision(session, req, new)

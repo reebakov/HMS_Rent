@@ -160,7 +160,7 @@ async def create_return(session: AsyncSession, booking_id: int, actor: User) -> 
     ), actor)
 
 
-def new_diagnose(b: Booking, pool, actor: User, comment: str) -> ServiceRequest:
+def new_diagnose(b: Booking, pool, actor: User | None, comment: str) -> ServiceRequest:
     """Заявка «Диагностика комплекта» после того, как исполнитель отметил ПК неисправным (ещё не отправлена в Jira).
 
     К заказу не привязана: заказ отклонён, а заявка нужна исполнителям, не заказчику и его команде. Помнит ПК и прежний

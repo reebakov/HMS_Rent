@@ -18,6 +18,7 @@ from app.schemas.settings import RuntimeConfig, VmTemplate
 from app.schemas.vm import VmCreate, VmExtend, VmOptions, VmTemplateOption
 from app.services import departments, overdue, runtime, service_requests, term_limit
 from app.services.access import ensure_access, mine_or_team
+from app.services.locks import lock_row
 from app.services.orders import next_order_number, requester_name
 
 log = logging.getLogger(__name__)
@@ -180,12 +181,7 @@ async def _lock_vm(session: AsyncSession, user: User, vm_id: int, forbidden: str
     """ВМ под блокировкой; менять её может автор, участник его команды или администратор."""
     # FOR UPDATE: worker берёт ВМ из очереди через _take. Без блокировки отказ мог прочитать «queued», пока
     # клон уже запущен, и пометить ВМ удалённой — в vCenter осталась бы лишняя машина.
-    vm = await session.scalar(
-        select(VirtualMachine).where(VirtualMachine.id == vm_id).with_for_update(of=VirtualMachine)
-        .execution_options(populate_existing=True)
-    )
-    if vm is None:
-        raise NotFound("Виртуалка не найдена")
+    vm = await lock_row(session, VirtualMachine, vm_id, "Виртуалка не найдена")
     ensure_access(user, vm.user_id, vm.department_id, forbidden)
     return vm
 

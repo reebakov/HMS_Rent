@@ -27,6 +27,7 @@ from app.core.errors import DomainError
 from app.integrations import servicedesk as sd
 from app.models import Booking, BookingStatus, ServiceRequest, ServiceRequestKind, User, VirtualMachine, VmStatus
 from app.services import builds, cleaning, executor, notifications
+from app.services.locks import lock_row
 from app.services.service_requests import last_staff_comment
 
 log = logging.getLogger(__name__)
@@ -48,23 +49,23 @@ async def _closer(session: AsyncSession, closed_by: tuple[str, str] | None) -> U
                                 .limit(1))
 
 
-async def _apply_vm(session: AsyncSession, req: ServiceRequest, details: sd.SdDetails) -> None:
+async def _apply_vm(session: AsyncSession, vm_id: int, issue_key: str, details: sd.SdDetails) -> None:
     """«Подготовить ВМ» закрыта в Jira: Rejected — ВМ отклоняется, иначе проверка считается пройденной."""
-    vm = await session.get(VirtualMachine, req.vm_id, populate_existing=True)
+    vm = await lock_row(session, VirtualMachine, vm_id, "Виртуалка не найдена")
     if vm.status != VmStatus.checking:
         return
     actor = await _closer(session, details.closed_by)
     if details.resolution == sd.RESOLUTION_REJECTED:
-        await executor.reject_vm(session, actor, vm.id, JIRA_REASON, await last_staff_comment(req.issue_key) or NO_COMMENT)
+        await executor.reject_vm(session, actor, vm.id, JIRA_REASON, await last_staff_comment(issue_key) or NO_COMMENT)
     else:
         await executor.confirm_vm(session, actor, vm.id)
 
 
-async def _apply_build(session: AsyncSession, req: ServiceRequest, details: sd.SdDetails) -> None:
+async def _apply_build(session: AsyncSession, req: ServiceRequest, issue_key: str, details: sd.SdDetails) -> None:
     """Заказ на сборку закрыт в Jira: Rejected — заказ отклоняется, иначе заказчик узнаёт, что работа завершена."""
     if req.portal_done_at is not None:
         return
-    comment = await last_staff_comment(req.issue_key)
+    comment = await last_staff_comment(issue_key)
     if details.resolution == sd.RESOLUTION_REJECTED:
         await builds.reject(session, await _closer(session, details.closed_by), req.id, JIRA_REASON, comment or NO_COMMENT)
     else:
@@ -77,19 +78,14 @@ async def _apply_diagnose(session: AsyncSession, req: ServiceRequest, details: s
         await executor.repair_computer(session, await _closer(session, details.closed_by), req.id)
 
 
-async def _apply(session: AsyncSession, req: ServiceRequest) -> None:
-    details = await sd.get_details(req.issue_key)
-    if req.kind == ServiceRequestKind.diagnose.value:
-        return await _apply_diagnose(session, req, details)
-    if req.kind == ServiceRequestKind.build.value:
-        return await _apply_build(session, req, details)
-    if req.vm_id is not None:
-        return await _apply_vm(session, req, details)
-    booking = await session.get(Booking, req.booking_id, populate_existing=True)
+async def _apply_booking(session: AsyncSession, req: ServiceRequest, booking_id: int, issue_key: str,
+                         details: sd.SdDetails) -> None:
+    """«Подготовить ПК» и «Вернуть ПК» закрыты в Jira."""
+    booking = await lock_row(session, Booking, booking_id, "Заказ не найден")
     rejected = details.resolution == sd.RESOLUTION_REJECTED
     if req.kind == ServiceRequestKind.prepare.value:
         if booking.status == BookingStatus.active and booking.prepared_at is None:
-            comment = await last_staff_comment(req.issue_key)
+            comment = await last_staff_comment(issue_key)
             if rejected:
                 await executor.reject(session, await _closer(session, details.closed_by), booking.id, JIRA_REASON,
                                       comment or NO_COMMENT)
@@ -100,6 +96,20 @@ async def _apply(session: AsyncSession, req: ServiceRequest) -> None:
     elif not rejected and booking.status == BookingStatus.returned:
         if booking.id in {b.id for b in await cleaning.list_waiting(session)}:
             await executor.confirm_cleaned(session, await _closer(session, details.closed_by), booking.id)
+
+
+async def _apply(session: AsyncSession, req: ServiceRequest) -> None:
+    issue_key = req.issue_key
+    assert issue_key is not None  # apply_closures выбирает только задачи, созданные в Jira
+    details = await sd.get_details(issue_key)
+    if req.kind == ServiceRequestKind.diagnose.value:
+        return await _apply_diagnose(session, req, details)
+    if req.kind == ServiceRequestKind.build.value:
+        return await _apply_build(session, req, issue_key, details)
+    if req.vm_id is not None:
+        return await _apply_vm(session, req.vm_id, issue_key, details)
+    assert req.booking_id is not None  # «подготовить» и «вернуть» всегда привязаны к брони или ВМ
+    await _apply_booking(session, req, req.booking_id, issue_key, details)
 
 
 async def apply_closures(session: AsyncSession) -> None:
