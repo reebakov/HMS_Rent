@@ -2,6 +2,7 @@
 import asyncio
 import logging
 from datetime import datetime, timezone
+from time import monotonic
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -18,6 +19,8 @@ log = logging.getLogger(__name__)
 POWERED_ON = "poweredOn"  # так vSphere называет включённую ВМ (str(vim.VirtualMachinePowerState.poweredOn))
 CREATE_ATTEMPTS = 2  # первая попытка + одна повторная (регламент DR-15065)
 CREATE_RETRY_DELAY_SEC = 10  # пауза перед повтором: vCenter успевает освободить имя и отпустить задачу
+IP_RECHECK_SEC = 300  # IP выдаёт DHCP и он может смениться: известный адрес перечитываем раз в 5 минут, пустой — на каждом круге
+_next_recheck = 0.0  # когда пора перечитать и известные адреса (по monotonic); в памяти воркера, после перезапуска — сразу
 
 
 async def _pause(seconds: float) -> None:
@@ -146,21 +149,32 @@ async def delete_next(session: AsyncSession) -> bool:
 
 
 async def refresh_ips(session: AsyncSession, batch: int = 10) -> None:
-    """IP появляется, когда Windows загрузилась и VMware Tools отчитались."""
-    vms = (await session.scalars(
-        select(VirtualMachine).where(VirtualMachine.status.in_((VmStatus.ready, VmStatus.checking)),
-                                     VirtualMachine.ip_address.is_(None)).limit(batch)
-    )).unique().all()
-    for vm in vms:
+    """IP появляется, когда ОС загрузилась и VMware Tools отчитались, а потом его может сменить DHCP.
+
+    Без адреса — каждый круг (до `batch` ВМ), со всеми остальными — раз в `IP_RECHECK_SEC`; ВМ читаются за один сеанс
+    vCenter. Если vCenter адреса не отдал (ВМ выключена, Tools не отвечают), прежний адрес остаётся: затирать его
+    нечем, а заказчику и Insight нужен последний известный."""
+    global _next_recheck
+    recheck = monotonic() >= _next_recheck
+    stmt = select(VirtualMachine).where(VirtualMachine.status.in_((VmStatus.ready, VmStatus.checking)),
+                                        VirtualMachine.vsphere_moid.is_not(None)).order_by(VirtualMachine.id)
+    if not recheck:
+        stmt = stmt.where(VirtualMachine.ip_address.is_(None)).limit(batch)
+    vms = (await session.scalars(stmt)).unique().all()
+    if vms:
         try:
-            info = await asyncio.to_thread(vsphere.vm_status, vm.vsphere_moid) if vm.vsphere_moid else None
-        except Exception:  # noqa: BLE001
-            continue
-        if info:
-            if info.ip_address != vm.ip_address:
-                vm.insight_pending = True
-            vm.ip_address, vm.power_state = info.ip_address, info.power_state
-    await session.commit()
+            infos = await asyncio.to_thread(vsphere.vm_statuses, [vm.vsphere_moid for vm in vms])
+        except Exception:
+            log.warning("Не удалось прочитать IP ВМ из vCenter", exc_info=True)
+            return
+        for vm in vms:
+            if info := infos.get(vm.vsphere_moid):
+                if info.ip_address and info.ip_address != vm.ip_address:
+                    vm.ip_address, vm.insight_pending = info.ip_address, True
+                vm.power_state = info.power_state
+        await session.commit()
+    if recheck:
+        _next_recheck = monotonic() + IP_RECHECK_SEC
 
 
 async def recover(session: AsyncSession) -> None:
