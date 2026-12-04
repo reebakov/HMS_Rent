@@ -42,6 +42,14 @@ describe('FleetPage', () => {
     expect(within(screen.getByRole('row', { name: /A2/ })).getByText('ВМ')).toBeInTheDocument()
   })
 
+  it('полоска ЦОДа — доля занятых от его ПК, а не от самого загруженного ЦОДа', async () => {
+    const { container } = renderWithProviders(<FleetPage />)
+    await screen.findByText('1 из 3 · свободно 1')
+    const bars = container.querySelectorAll<HTMLElement>('[style]')
+    expect(bars[0].style.width).toBe(`${(1 / 3) * 100}%`) // Godzen: 1 из 3
+    expect(bars[1].style.width).toBe('50%') // Sib: 1 из 2
+  })
+
   it('вкладка ЦОД оставляет в таблице только его ПК', async () => {
     const user = userEvent.setup()
     renderWithProviders(<FleetPage />)
