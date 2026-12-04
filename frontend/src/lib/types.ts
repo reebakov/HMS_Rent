@@ -741,12 +741,11 @@ export interface ApiTokenCreated extends ApiToken {
   token: string // значение приходит только при создании
 }
 
-/** Дашборд парка для всех сотрудников: занятые ПК и разбивка по ЦОД */
+/** Дашборд парка для всех сотрудников: ПК с характеристиками, местом и статусом */
 export interface FleetMachine {
   id: number
   name: string
   tier: Tier
-  is_virtual: boolean
   cpu: string | null
   cpu_cores: number | null
   ram_gb: number | null
@@ -755,19 +754,4 @@ export interface FleetMachine {
   os: string | null
   location: string
   status: ComputerStatus
-}
-
-export interface LocationStat {
-  location: string
-  total: number
-  in_use: number
-  available: number
-}
-
-export interface Fleet {
-  total: number
-  in_use: number
-  available: number
-  by_location: LocationStat[]
-  machines: FleetMachine[]
 }
