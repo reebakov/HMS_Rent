@@ -31,39 +31,47 @@ beforeEach(() => {
 })
 
 describe('FleetPage', () => {
-  it('счётчики по группам статусов и таблица со всеми ПК и их характеристиками', async () => {
+  it('таблица со всеми ПК и характеристиками, счётчики статусов на кнопках', async () => {
     renderWithProviders(<FleetPage />)
-    expect(await screen.findByText('Всего в парке')).toBeInTheDocument()
+    expect(await screen.findByText('Найдено: 4')).toBeInTheDocument()
     expect(rows()).toEqual(['A1', 'A2', 'A3', 'A4'])
     const row = screen.getByRole('row', { name: /A1/ })
     expect(within(row).getByText('Intel Core i9 · 16 ядер')).toBeInTheDocument()
     expect(within(row).getByText('64 ГБ')).toBeInTheDocument()
     expect(within(row).getByText('RTX 4090')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Заняты 2/ })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Свободны 1/ })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Другие 1/ })).toBeInTheDocument()
+    const status = within(screen.getByRole('group', { name: 'Статус' }))
+    expect(status.getByRole('button', { name: 'Все 4' })).toBeInTheDocument()
+    expect(status.getByRole('button', { name: 'Заняты 2' })).toBeInTheDocument()
+    expect(status.getByRole('button', { name: 'Свободны 1' })).toBeInTheDocument()
+    expect(status.getByRole('button', { name: 'Другие 1' })).toBeInTheDocument()
   })
 
-  it('клик по карточке «Свободны» оставляет свободные, повторный клик снимает фильтр', async () => {
+  it('«Свободны» оставляет свободные, соседние счётчики не обнуляются, повторный клик снимает фильтр', async () => {
     const user = userEvent.setup()
     renderWithProviders(<FleetPage />)
-    await user.click(await screen.findByRole('button', { name: /Свободны/ }))
+    const status = within(await screen.findByRole('group', { name: 'Статус' }))
+    await user.click(status.getByRole('button', { name: 'Свободны 1' }))
     expect(rows()).toEqual(['A2'])
-    expect(screen.getByRole('button', { name: /Занят/ })).toHaveTextContent('2') // соседние счётчики не обнуляются
-    await user.click(screen.getByRole('button', { name: /Свободны/ }))
+    expect(status.getByRole('button', { name: 'Заняты 2' })).toBeInTheDocument()
+    await user.click(status.getByRole('button', { name: 'Свободны 1' }))
     expect(rows()).toEqual(['A1', 'A2', 'A3', 'A4'])
   })
 
-  it('клик по ЦОДу фильтрует список, а полоски других ЦОДов остаются', async () => {
+  it('ЦОД: кнопка с занято/всего фильтрует список; выбранный статус не меняет «занято из всего» по ЦОДам', async () => {
     const user = userEvent.setup()
     renderWithProviders(<FleetPage />)
-    await user.click(await screen.findByRole('button', { name: /Sib/ }))
-    expect(rows()).toEqual(['A3', 'A4'])
-    expect(screen.getByRole('button', { name: /Godzen/ })).toBeInTheDocument()
-    expect(screen.getByLabelText('Фильтр по ЦОДу')).toHaveValue('Sib')
+    const place = within(await screen.findByRole('group', { name: 'ЦОД' }))
+    expect(place.getByRole('button', { name: 'Godzen 1/2' })).toBeInTheDocument()
+    expect(place.getByRole('button', { name: 'Sib 1/2' })).toBeInTheDocument()
+
+    await user.click(within(screen.getByRole('group', { name: 'Статус' })).getByRole('button', { name: 'Заняты 2' }))
+    expect(place.getByRole('button', { name: 'Godzen 1/2' })).toBeInTheDocument() // а не «1/1»
+
+    await user.click(place.getByRole('button', { name: 'Sib 1/2' }))
+    expect(rows()).toEqual(['A3']) // Sib и «Заняты»
   })
 
-  it('поиск по железу и ОС, категория и «Сбросить»', async () => {
+  it('поиск по железу и ОС, категория и «Сбросить»; виртуальной категории нет', async () => {
     const user = userEvent.setup()
     renderWithProviders(<FleetPage />)
     await user.type(await screen.findByLabelText('Поиск по парку'), 'ubuntu')
@@ -71,9 +79,10 @@ describe('FleetPage', () => {
     expect(screen.getByText('Найдено: 1')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Сбросить' }))
-    await user.selectOptions(screen.getByLabelText('Фильтр по категории'), 'weak')
+    const tier = within(screen.getByRole('group', { name: 'Категория' }))
+    await user.click(tier.getByRole('button', { name: 'Слабый 1' }))
     expect(rows()).toEqual(['A2'])
-    expect(screen.queryByRole('option', { name: 'Виртуальная' })).not.toBeInTheDocument()
+    expect(tier.queryByRole('button', { name: /Виртуальная/ })).not.toBeInTheDocument()
   })
 
   it('ничего не подошло — об этом написано, а не пустая таблица', async () => {
@@ -89,6 +98,6 @@ describe('FleetPage', () => {
     renderWithProviders(<FleetPage />)
     expect(await screen.findByText('Не удалось загрузить парк')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Повторить' }))
-    expect(await screen.findByText('Всего в парке')).toBeInTheDocument()
+    expect(await screen.findByText('Найдено: 4')).toBeInTheDocument()
   })
 })

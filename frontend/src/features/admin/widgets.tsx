@@ -44,55 +44,28 @@ export function EventTimeline({ events, showComputer = true }: { events: AssetEv
   )
 }
 
-interface BarItem {
-  label: string
-  value: number
-  hint?: string
-  of?: number
-  onSelect?: () => void // строка — кнопка (например, фильтр по значению)
-  selected?: boolean
-}
-
 /**
  * Горизонтальные полоски — распределение по категориям/отделам без библиотек графиков. По умолчанию ширина считается
  * от самого большого значения; `of` — целое для этой строки, тогда полоска показывает долю (занято из всего).
  */
-export function BarList({ items }: { items: BarItem[] }) {
+export function BarList({ items }: { items: { label: string; value: number; hint?: string; of?: number }[] }) {
   const max = Math.max(1, ...items.map((i) => i.value))
   return (
     <div className="space-y-3">
-      {items.map((item) => {
-        const row = (
-          <>
-            <div className="mb-1.5 flex items-baseline justify-between gap-3 text-[13px]">
-              <span className="truncate font-medium">{item.label}</span>
-              <span className="tabular text-muted-foreground">{item.hint ?? item.value}</span>
-            </div>
-            <div className="h-2 overflow-hidden rounded-full bg-muted">
-              <div
-                className="h-full rounded-full bg-primary transition-all"
-                style={{ width: `${(item.value / (item.of ?? max)) * 100}%` }}
-              />
-            </div>
-          </>
-        )
-        return item.onSelect ? (
-          <button
-            key={item.label}
-            type="button"
-            aria-pressed={item.selected}
-            onClick={item.onSelect}
-            className={cn(
-              'block w-full rounded-lg px-2 py-1.5 -mx-2 text-left transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40',
-              item.selected && 'bg-muted',
-            )}
-          >
-            {row}
-          </button>
-        ) : (
-          <div key={item.label}>{row}</div>
-        )
-      })}
+      {items.map((item) => (
+        <div key={item.label}>
+          <div className="mb-1.5 flex items-baseline justify-between gap-3 text-[13px]">
+            <span className="truncate font-medium">{item.label}</span>
+            <span className="tabular text-muted-foreground">{item.hint ?? item.value}</span>
+          </div>
+          <div className="h-2 overflow-hidden rounded-full bg-muted">
+            <div
+              className="h-full rounded-full bg-primary transition-all"
+              style={{ width: `${(item.value / (item.of ?? max)) * 100}%` }}
+            />
+          </div>
+        </div>
+      ))}
     </div>
   )
 }
