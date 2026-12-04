@@ -44,8 +44,11 @@ export function EventTimeline({ events, showComputer = true }: { events: AssetEv
   )
 }
 
-/** Горизонтальные полоски — распределение по категориям/отделам без библиотек графиков */
-export function BarList({ items }: { items: { label: string; value: number; hint?: string }[] }) {
+/**
+ * Горизонтальные полоски — распределение по категориям/отделам без библиотек графиков. По умолчанию ширина считается
+ * от самого большого значения; `of` — целое для этой строки, тогда полоска показывает долю (занято из всего).
+ */
+export function BarList({ items }: { items: { label: string; value: number; hint?: string; of?: number }[] }) {
   const max = Math.max(1, ...items.map((i) => i.value))
   return (
     <div className="space-y-3">
@@ -60,7 +63,7 @@ export function BarList({ items }: { items: { label: string; value: number; hint
           <div className="h-2 overflow-hidden rounded-full bg-muted">
             <div
               className="h-full rounded-full bg-primary transition-all"
-              style={{ width: `${(item.value / max) * 100}%` }}
+              style={{ width: `${(item.value / (item.of ?? max)) * 100}%` }}
             />
           </div>
         </div>

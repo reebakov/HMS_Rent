@@ -56,6 +56,15 @@ describe('BarList', () => {
     expect(bars[1].style.width).toBe('100%')
   })
 
+  it('с `of` полоска — доля от целого, а не от самой длинной строки', () => {
+    const { container } = render(
+      <BarList items={[{ label: 'A', value: 265, of: 449 }, { label: 'B', value: 9, of: 92 }]} />,
+    )
+    const bars = container.querySelectorAll<HTMLElement>('[style]')
+    expect(bars[0].style.width).toBe(`${(265 / 449) * 100}%`)
+    expect(bars[1].style.width).toBe(`${(9 / 92) * 100}%`)
+  })
+
   it('пустой список и нулевые значения не дают деления на ноль', () => {
     const { container } = render(<BarList items={[{ label: 'Пусто', value: 0 }]} />)
     expect(container.querySelector<HTMLElement>('[style]')!.style.width).toBe('0%')

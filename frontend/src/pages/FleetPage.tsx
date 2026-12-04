@@ -42,12 +42,13 @@ export function FleetPage() {
               </div>
 
               <Card className="mt-6">
-                <CardHeader title="По ЦОДам" description="Занято из всего" />
+                <CardHeader title="По ЦОДам" description="Полоска — доля занятых от всех ПК ЦОДа" />
                 <div className="p-5">
                   <BarList
                     items={f.by_location.map((s) => ({
                       label: s.location,
                       value: s.in_use,
+                      of: Math.max(1, s.total),
                       hint: `${s.in_use} из ${s.total} · свободно ${s.available}`,
                     }))}
                   />
