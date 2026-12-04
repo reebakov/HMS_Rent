@@ -4,66 +4,83 @@ import userEvent from '@testing-library/user-event'
 import { FleetPage } from './FleetPage'
 import { api } from '@/lib/api'
 import { failGetOnce, renderWithProviders } from '@/test/helpers'
-import type { Fleet, FleetMachine } from '@/lib/types'
+import type { FleetMachine } from '@/lib/types'
 
 vi.mock('@/lib/api', async (orig) => ({
   ...(await orig<typeof import('@/lib/api')>()),
   api: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), del: vi.fn(), url: vi.fn() },
 }))
 
-const machine = (over: Partial<FleetMachine>): FleetMachine => ({
-  id: 1, name: 'A1', tier: 'powerful', is_virtual: false, cpu: 'Intel Core i9', cpu_cores: 16, ram_gb: 64,
-  storage: 'SSD 1 ТБ', gpu: 'RTX 4090', os: 'Windows 11', location: 'Godzen', status: 'booked', ...over,
+const pc = (over: Partial<FleetMachine>): FleetMachine => ({
+  id: 1, name: 'A1', tier: 'powerful', cpu: 'Intel Core i9', cpu_cores: 16, ram_gb: 64, storage: 'SSD 1 ТБ',
+  gpu: 'RTX 4090', os: 'Windows 11', location: 'Godzen', status: 'booked', ...over,
 })
 
-const fleet: Fleet = {
-  total: 5, in_use: 2, available: 2,
-  by_location: [
-    { location: 'Godzen', total: 3, in_use: 1, available: 1 },
-    { location: 'Sib', total: 2, in_use: 1, available: 1 },
-  ],
-  machines: [machine({}), machine({ id: 2, name: 'A2', location: 'Sib', gpu: null, status: 'in_use', is_virtual: true })],
-}
+const machines: FleetMachine[] = [
+  pc({}),
+  pc({ id: 2, name: 'A2', status: 'available', tier: 'weak', cpu: 'Intel Core i3', gpu: null }),
+  pc({ id: 3, name: 'A3', location: 'Sib', status: 'in_use', os: 'Ubuntu 22' }),
+  pc({ id: 4, name: 'A4', location: 'Sib', status: 'maintenance' }),
+]
+
+const rows = () => screen.getAllByRole('row').slice(1).map((r) => within(r).getAllByRole('cell')[0].textContent)
 
 beforeEach(() => {
   vi.mocked(api.get).mockReset()
-  vi.mocked(api.get).mockResolvedValue(fleet)
+  vi.mocked(api.get).mockResolvedValue(machines)
 })
 
 describe('FleetPage', () => {
-  it('показывает сводку, разбивку по ЦОДам и характеристики занятых ПК', async () => {
+  it('счётчики по группам статусов и таблица со всеми ПК и их характеристиками', async () => {
     renderWithProviders(<FleetPage />)
     expect(await screen.findByText('Всего в парке')).toBeInTheDocument()
-    expect(screen.getByText('1 из 3 · свободно 1')).toBeInTheDocument()
+    expect(rows()).toEqual(['A1', 'A2', 'A3', 'A4'])
     const row = screen.getByRole('row', { name: /A1/ })
     expect(within(row).getByText('Intel Core i9 · 16 ядер')).toBeInTheDocument()
     expect(within(row).getByText('64 ГБ')).toBeInTheDocument()
     expect(within(row).getByText('RTX 4090')).toBeInTheDocument()
-    expect(within(screen.getByRole('row', { name: /A2/ })).getByText('ВМ')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Заняты 2/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Свободны 1/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Другие 1/ })).toBeInTheDocument()
   })
 
-  it('полоска ЦОДа — доля занятых от его ПК, а не от самого загруженного ЦОДа', async () => {
-    const { container } = renderWithProviders(<FleetPage />)
-    await screen.findByText('1 из 3 · свободно 1')
-    const bars = container.querySelectorAll<HTMLElement>('[style]')
-    expect(bars[0].style.width).toBe(`${(1 / 3) * 100}%`) // Godzen: 1 из 3
-    expect(bars[1].style.width).toBe('50%') // Sib: 1 из 2
-  })
-
-  it('вкладка ЦОД оставляет в таблице только его ПК', async () => {
+  it('клик по карточке «Свободны» оставляет свободные, повторный клик снимает фильтр', async () => {
     const user = userEvent.setup()
     renderWithProviders(<FleetPage />)
-    await user.click(await screen.findByRole('button', { name: 'Sib' }))
-    expect(screen.queryByRole('row', { name: /A1/ })).not.toBeInTheDocument()
-    expect(screen.getByRole('row', { name: /A2/ })).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Все ЦОДы' }))
-    expect(screen.getByRole('row', { name: /A1/ })).toBeInTheDocument()
+    await user.click(await screen.findByRole('button', { name: /Свободны/ }))
+    expect(rows()).toEqual(['A2'])
+    expect(screen.getByRole('button', { name: /Занят/ })).toHaveTextContent('2') // соседние счётчики не обнуляются
+    await user.click(screen.getByRole('button', { name: /Свободны/ }))
+    expect(rows()).toEqual(['A1', 'A2', 'A3', 'A4'])
   })
 
-  it('без занятых ПК пишет об этом, а не рисует пустую таблицу', async () => {
-    vi.mocked(api.get).mockResolvedValue({ ...fleet, in_use: 0, machines: [] })
+  it('клик по ЦОДу фильтрует список, а полоски других ЦОДов остаются', async () => {
+    const user = userEvent.setup()
     renderWithProviders(<FleetPage />)
-    expect(await screen.findByText('Занятых компьютеров нет')).toBeInTheDocument()
+    await user.click(await screen.findByRole('button', { name: /Sib/ }))
+    expect(rows()).toEqual(['A3', 'A4'])
+    expect(screen.getByRole('button', { name: /Godzen/ })).toBeInTheDocument()
+    expect(screen.getByLabelText('Фильтр по ЦОДу')).toHaveValue('Sib')
+  })
+
+  it('поиск по железу и ОС, категория и «Сбросить»', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<FleetPage />)
+    await user.type(await screen.findByLabelText('Поиск по парку'), 'ubuntu')
+    expect(rows()).toEqual(['A3'])
+    expect(screen.getByText('Найдено: 1')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Сбросить' }))
+    await user.selectOptions(screen.getByLabelText('Фильтр по категории'), 'weak')
+    expect(rows()).toEqual(['A2'])
+    expect(screen.queryByRole('option', { name: 'Виртуальная' })).not.toBeInTheDocument()
+  })
+
+  it('ничего не подошло — об этом написано, а не пустая таблица', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<FleetPage />)
+    await user.type(await screen.findByLabelText('Поиск по парку'), 'нет-такого')
+    expect(screen.getByText('Ничего не найдено')).toBeInTheDocument()
   })
 
   it('ошибка загрузки показана явно, «Повторить» перезапрашивает', async () => {

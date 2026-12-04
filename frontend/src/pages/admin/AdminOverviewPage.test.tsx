@@ -51,6 +51,19 @@ describe('AdminOverviewPage', () => {
     expect(screen.getByText('в пулах выдачи: 9')).toBeInTheDocument()
   })
 
+  it('«По категориям»: полоска — доля занятых от всех ПК категории, а не от самой загруженной', async () => {
+    vi.mocked(api.get).mockImplementation(async (path: string) => {
+      if (path === '/admin/stats') return { ...stats, by_tier: [{ tier: 'weak', total: 40, available: 30, booked: 10 }, { tier: 'medium', total: 20, available: 0, booked: 20 }] }
+      if (path === '/admin/departments') return []
+      if (path === '/admin/events') return { items: [], total: 0 }
+      return { ok: true, error: null, free: 0, low: false, count: 0, average_days: 0, items: [] }
+    })
+    const { container } = renderWithProviders(<AdminOverviewPage />)
+    await screen.findByText('10 из 40 · свободно 30')
+    const widths = [...container.querySelectorAll<HTMLElement>('[style*="width"]')].map((e) => e.style.width)
+    expect(widths.slice(0, 2)).toEqual(['25%', '100%'])
+  })
+
   it('последние события запрашиваются с limit=10 (а не 50 по умолчанию бэкенда)', async () => {
     renderWithProviders(<AdminOverviewPage />)
     await waitFor(() => expect(api.get).toHaveBeenCalledWith('/admin/events', { limit: 10, offset: 0 }))

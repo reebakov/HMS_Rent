@@ -64,7 +64,7 @@ export function AdminOverviewPage() {
 
       <div className="mt-6 grid gap-6 xl:grid-cols-3">
         <Card>
-          <CardHeader title="По категориям" description="Занято / всего" />
+          <CardHeader title="По категориям" description="Полоска — доля занятых от всех ПК категории" />
           <div className="p-5">
             <DataState query={stats} errorTitle="Не удалось загрузить сводку" loading={<Skeleton className="h-40" />}>
               {(s) => (
@@ -72,6 +72,7 @@ export function AdminOverviewPage() {
                   items={s.by_tier.map((t) => ({
                     label: TIERS[t.tier].label,
                     value: t.booked,
+                    of: Math.max(1, t.total),
                     hint: `${t.booked} из ${t.total} · свободно ${t.available}`,
                   }))}
                 />
