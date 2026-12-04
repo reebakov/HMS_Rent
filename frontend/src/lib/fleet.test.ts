@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { countByGroup, matches, NO_FILTERS, placeStats, statusGroup } from './fleet'
+import { countByGroup, countByTier, matches, NO_FILTERS, placeStats, statusGroup } from './fleet'
 import type { FleetMachine } from './types'
 
 const m = (over: Partial<FleetMachine>): FleetMachine => ({
@@ -31,16 +31,20 @@ describe('matches', () => {
     expect(matches(pc, { ...NO_FILTERS, tier: 'weak' })).toBe(false)
   })
 
-  it('skip выключает одно измерение: счётчики ЦОДов не зависят от выбранного ЦОДа', () => {
+  it('skip выключает измерения: счётчик ЦОДов не зависит ни от выбранного ЦОДа, ни от выбранного статуса', () => {
     const pc = m({ location: 'Sib', status: 'booked' })
-    expect(matches(pc, { ...NO_FILTERS, place: 'Godzen', group: 'busy' }, 'place')).toBe(true)
-    expect(matches(pc, { ...NO_FILTERS, place: 'Godzen', group: 'free' }, 'group')).toBe(false) // ЦОД не совпал
-    expect(matches(pc, { ...NO_FILTERS, group: 'free' }, 'group')).toBe(true)
+    const f = { ...NO_FILTERS, place: 'Godzen', group: 'free' as const }
+    expect(matches(pc, f, 'place', 'group')).toBe(true)
+    expect(matches(pc, f, 'place')).toBe(false) // статус не совпал
+    expect(matches(pc, f, 'group')).toBe(false) // ЦОД не совпал
+    expect(matches(pc, { ...NO_FILTERS, tier: 'weak' }, 'tier')).toBe(true)
   })
 })
 
 describe('счётчики', () => {
   const machines = [m({ id: 1 }), m({ id: 2, status: 'booked' }), m({ id: 3, status: 'cleaning', location: 'Sib' })]
+
+  it('countByTier', () => expect(countByTier([m({}), m({ tier: 'weak' }), m({ tier: 'weak' })])).toEqual({ medium: 1, weak: 2 }))
 
   it('countByGroup', () => expect(countByGroup(machines)).toEqual({ busy: 1, free: 1, other: 1 }))
 
