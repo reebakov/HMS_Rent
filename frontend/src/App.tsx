@@ -6,6 +6,7 @@ import { AppShell } from '@/components/layout/AppShell'
 import { LoginPage } from '@/pages/LoginPage'
 import { CatalogPage } from '@/pages/CatalogPage'
 import { MyBookingsPage } from '@/pages/MyBookingsPage'
+import { FleetPage } from '@/pages/FleetPage'
 import { AdminOverviewPage } from '@/pages/admin/AdminOverviewPage'
 import { InventoryPage } from '@/pages/admin/InventoryPage'
 import { JournalPage } from '@/pages/admin/JournalPage'
@@ -60,6 +61,7 @@ export default function App() {
       >
         <Route index element={<CatalogPage />} />
         <Route path="my" element={<MyBookingsPage />} />
+        <Route path="fleet" element={<FleetPage />} />
         <Route path="executor" element={<RequireExecutor><ExecutorOrdersPage /></RequireExecutor>} />
         <Route path="problems" element={<RequireExecutor><ExecutorProblemsPage /></RequireExecutor>} />
         <Route path="executor/orders/:id" element={<RequireExecutor><ExecutorOrderPage /></RequireExecutor>} />

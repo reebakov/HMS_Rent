@@ -8,6 +8,7 @@ from app.api.routes import (
     bookings,
     catalog,
     executor,
+    fleet,
     notifications,
     requests,
     vms,
@@ -16,6 +17,7 @@ from app.api.routes import (
 api_router = APIRouter()
 api_router.include_router(auth.router)
 api_router.include_router(catalog.router)
+api_router.include_router(fleet.router)
 api_router.include_router(bookings.router)
 api_router.include_router(admin.router)
 api_router.include_router(admin_extra.router)

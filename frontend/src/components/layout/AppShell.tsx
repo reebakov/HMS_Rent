@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ComponentType, type MouseEvent } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { AlarmClock, ArrowLeftRight, BarChart3, Boxes, ClipboardList, Cloud, Layers, LayoutGrid, Eye, KeyRound, LogOut, Menu, LifeBuoy, MonitorSmartphone, RefreshCw, Settings, Users, Wrench, X, Activity } from 'lucide-react'
+import { AlarmClock, Gauge, ArrowLeftRight, BarChart3, Boxes, ClipboardList, Cloud, Layers, LayoutGrid, Eye, KeyRound, LogOut, Menu, LifeBuoy, MonitorSmartphone, RefreshCw, Settings, Users, Wrench, X, Activity } from 'lucide-react'
 import { useExecutorOrders, useExecutorProblems, useExecutorReturns, useExecutorVms, useExtensions, useOverdue, useTermRequests } from '@/lib/queries'
 import { canExecute, isOpenProblem, ROLE_LABELS } from '@/lib/dictionaries'
 import { useSeenProblemId } from '@/lib/seen-problems'
@@ -22,6 +22,7 @@ interface NavItem {
 const userNav: NavItem[] = [
   { to: '/', label: 'Каталог', icon: LayoutGrid, tour: 'nav-catalog' },
   { to: '/my', label: 'Моя аренда', icon: ClipboardList, tour: 'nav-my' },
+  { to: '/fleet', label: 'Парк', icon: Gauge },
 ]
 
 const executorNav: NavItem[] = [
