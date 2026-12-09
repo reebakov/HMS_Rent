@@ -30,6 +30,7 @@ def cfg(monkeypatch):
 @pytest.fixture
 def jira():
     with respx.mock(assert_all_called=False) as router:
+        router.get(f"{BASE}/rest/api/2/user/search", name="user_search").respond(200, json=[])  # по умолчанию Jira никого не находит
         yield router
 
 
@@ -61,6 +62,46 @@ async def test_create_request_without_raise_on_behalf(jira, monkeypatch, behalf,
     route = jira.post(f"{API}/request").respond(201, json=created())
     await sd.create_request(1248, "D", behalf)
     assert route.call_count == 1 and "raiseOnBehalfOf" not in sent(route)
+
+
+def jira_user(name="champion", email="champion@deeplay.io", **kw) -> dict:
+    return {"name": name, "emailAddress": email, "active": True, **kw}
+
+
+async def test_reporter_is_jira_login_found_by_work_email(jira):
+    """Регрессия: портал знает сотрудника как champion@deeplay.io, Jira — как champion; с почтой заявка шла от сервисной учётки."""
+    search = jira["user_search"].respond(200, json=[jira_user("champion.old", "other@deeplay.io"), jira_user()])
+    route = jira.post(f"{API}/request").respond(201, json=created())
+    await sd.create_request(1248, "D", "Champion@Deeplay.io")
+    assert search.calls[0].request.url.params["username"] == "Champion@Deeplay.io"
+    assert sent(route)["raiseOnBehalfOf"] == "champion"
+    assert route.call_count == 1
+
+
+@pytest.mark.parametrize("found", [
+    [], [jira_user("ivanov", "ivanov@deeplay.io")], [jira_user(active=False)], [{"emailAddress": "champion@deeplay.io"}],
+], ids=["nobody", "other-person", "inactive", "no-login"])
+async def test_reporter_stays_as_given_when_jira_user_is_not_found(jira, found):
+    jira["user_search"].respond(200, json=found)
+    route = jira.post(f"{API}/request").respond(201, json=created())
+    await sd.create_request(1248, "D", "champion@deeplay.io")
+    assert sent(route)["raiseOnBehalfOf"] == "champion@deeplay.io"
+
+
+@pytest.mark.parametrize("answer", [httpx.Response(403, json={"errorMessages": ["нет прав"]}), httpx.Response(200, text="<html>")],
+                         ids=["forbidden", "not-json"])
+async def test_failed_user_search_does_not_block_creating_the_request(jira, answer):
+    jira["user_search"].mock(return_value=answer)
+    route = jira.post(f"{API}/request").respond(201, json=created())
+    key, _ = await sd.create_request(1248, "D", "champion@deeplay.io")
+    assert key == "HMS-1" and sent(route)["raiseOnBehalfOf"] == "champion@deeplay.io"
+
+
+async def test_user_search_is_skipped_when_raise_on_behalf_is_off(jira, monkeypatch):
+    monkeypatch.setattr(settings, "sd_raise_on_behalf", False)
+    jira.post(f"{API}/request").respond(201, json=created())
+    await sd.create_request(1248, "D", "champion@deeplay.io")
+    assert jira["user_search"].call_count == 0
 
 
 @pytest.mark.parametrize("code", [400, 403, 404])

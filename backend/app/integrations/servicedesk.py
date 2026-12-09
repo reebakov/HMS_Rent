@@ -167,6 +167,28 @@ async def _resolve(marker: str, error: ServiceDeskError, *, definite: bool):
     return None, error, False
 
 
+async def jira_login(identifier: str) -> str:
+    """Логин сотрудника в Jira по логину портала (рабочая почта).
+
+    `raiseOnBehalfOf` принимает логин Jira (`champion`), а не почту (`champion@deeplay.io`): с почтой Jira не находит
+    пользователя, и заявка уходит от сервисной учётки. Ищем среди активных пользователей по точному совпадению почты или
+    логина; не нашли или поиск отказал — оставляем как есть, как делали раньше.
+    """
+    async with _client(JIRA_API) as http:
+        resp = await _send(http, "GET", "/user/search", params={"username": identifier, "maxResults": 10})
+    try:
+        users = resp.json() if resp.status_code < 400 else []
+    except ValueError:
+        users = []
+    wanted = identifier.lower()
+    for user in users if isinstance(users, list) else []:
+        names = ((user.get("emailAddress") or "").lower(), (user.get("name") or "").lower())
+        if user.get("name") and user.get("active", True) and wanted in names:
+            return user["name"]
+    log.warning("Пользователь %s не найден в Jira по почте или логину: заявка уйдёт от сервисной учётки", identifier)
+    return identifier
+
+
 async def create_request(request_type_id: int, description: str,
                          on_behalf_of: str | None = None) -> tuple[str, SdStatus]:
     """Создаёт заявку с одним полем — описанием. Если сотрудника нет в Jira, создаёт от сервисной учётки (автор — в описании).
@@ -183,12 +205,13 @@ async def create_request(request_type_id: int, description: str,
     }
     async with _client() as http:
         if on_behalf_of and settings.sd_raise_on_behalf:
+            on_behalf_of = await jira_login(on_behalf_of)
             created, error, definite = await _post_request(http, {**payload, "raiseOnBehalfOf": on_behalf_of}, marker)
             if created:
                 return created
             if not definite or isinstance(error, ServiceDeskUnavailable):
                 raise error  # нет связи или исход неясен и задачи по метке нет: вторую не создаём, пользователь повторит
-            log.info("raiseOnBehalfOf=%s не принят (%s) — создаю от сервисной учётки", on_behalf_of, error)
+            log.warning("raiseOnBehalfOf=%s не принят (%s) — создаю от сервисной учётки", on_behalf_of, error)
         created, error, _ = await _post_request(http, payload, marker)
         if created:
             return created
