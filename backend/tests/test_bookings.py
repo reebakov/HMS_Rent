@@ -1,6 +1,6 @@
 """Сервис бронирования (app/services/bookings.py) на реальном PostgreSQL."""
 import asyncio
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -666,6 +666,20 @@ async def test_return_of_untouched_order_is_cancellation(session, booked, sd, no
     assert (ev.from_status, ev.to_status) == (ComputerStatus.booked, ComputerStatus.available)
     assert "отменён до подготовки" in ev.message and "Ждёт очистки" not in ev.message
     assert "отменён до подготовки" in notify_mock.await_args.args[0]
+
+
+async def test_cancellation_makes_worker_recheck_the_prepare_task_at_once(session, booked, sd):
+    await add_prepare_task(booked, "Backlog")
+    sd.status = real_sd.SdStatus("Backlog", "new")
+    async with SessionLocal() as s:
+        (req,) = (await s.scalars(select(ServiceRequest))).all()
+        req.last_checked_at = datetime.now(timezone.utc)
+        await s.commit()
+
+    await bookings.return_booking(session, booked.user, booked.booking.id, None)
+
+    async with SessionLocal() as s:
+        assert (await s.scalar(select(ServiceRequest.last_checked_at))) is None  # Rejected в Jira — на ближайшем круге
 
 
 async def test_cancelled_pc_can_be_booked_again_at_once(session, booked, sd, make_user, make_department):

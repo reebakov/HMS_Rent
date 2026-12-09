@@ -227,6 +227,8 @@ async def return_booking(session: AsyncSession, user: User, booking_id: int, com
     comp.order_number = None
     # На очистке в Insight остаётся «Используется»: запись пойдёт после подтверждения; при отмене пишем сразу
     comp.writeback_pending = cancelled and runtime.current().insight_writeback
+    if cancelled:
+        await service_requests.recheck_soon(session, booking.id)  # задача «подготовить ПК» закроется Rejected на ближайшем круге
     await session.commit()
 
     await notify(f"🚫 Заказ №{booking.order_number} на **{comp.name}** отменён до подготовки ({booking.department.name})"

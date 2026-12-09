@@ -2,7 +2,7 @@
 import logging
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import workdays
@@ -352,6 +352,17 @@ async def sync_status(req: ServiceRequest) -> None:
         req.status_note = await last_staff_comment(req.issue_key) if req.workflow_status == "Frozen" else None
     except sd.ServiceDeskError as exc:
         log.warning("Заявка %s: история и комментарий не получены: %s", req.issue_key, exc)
+
+
+async def recheck_soon(session: AsyncSession, booking_id: int) -> None:
+    """Заказ закрыт, отменён или подготовлен в портале: worker перечитает его открытые задачи на ближайшем круге
+    (`last_checked_at` пуст — такие идут первыми) и закроет в Jira, а не через `REFRESH_EVERY`. Коммитит вызывающий."""
+    await session.execute(
+        update(ServiceRequest)
+        .where(ServiceRequest.booking_id == booking_id, ServiceRequest.issue_key.is_not(None),
+               or_(ServiceRequest.status_category.is_(None), ServiceRequest.status_category != "done"))
+        .values(last_checked_at=None)
+    )
 
 
 async def _close_if_settled(session: AsyncSession, req: ServiceRequest) -> None:
