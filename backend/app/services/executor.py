@@ -195,6 +195,7 @@ async def save_result(session: AsyncSession, user: User | None, booking_id: int,
                 f"{data.host}, {data.ip}, {data.method}",
     )
     notifications.pc_ready(session, booking, changed=changed)
+    await service_requests.recheck_soon(session, booking.id)
     await session.commit()
     return await get_booking(session, booking.id)
 
@@ -241,6 +242,7 @@ async def reject(session: AsyncSession, user: User | None, booking_id: int, reas
         comp.pool_id = None
     comp.writeback_pending = runtime.current().insight_writeback
     notifications.order_rejected(session, booking, reason, comment)
+    await service_requests.recheck_soon(session, booking.id)  # задача в Jira закроется на ближайшем круге worker'а
     await session.commit()
 
     await notify(f"🚫 Заказ №{booking.order_number} на **{comp.name}** отклонён исполнителем: {reason}")

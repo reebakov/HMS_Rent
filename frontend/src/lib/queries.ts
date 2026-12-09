@@ -455,7 +455,7 @@ export const useSyncRunDetails = (id: number | null) =>
 // ---------- Уведомления (колокольчик) ----------
 
 export const useNotifications = () =>
-  useQuery({ queryKey: ['notifications'], queryFn: () => api.get<NotificationList>('/notifications'), refetchInterval: 60_000 })
+  useQuery({ queryKey: ['notifications'], queryFn: () => api.get<NotificationList>('/notifications'), refetchInterval: 15_000 })
 
 /** Прочитать одно уведомление, а без id — все */
 export function useReadNotifications() {

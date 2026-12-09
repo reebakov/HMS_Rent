@@ -11,6 +11,7 @@ import pytest_asyncio
 from sqlalchemy import func, select
 
 from app.core.config import settings
+from app.db.session import SessionLocal
 from app.integrations import servicedesk as real_sd
 from app.models import (
     AssetEvent,
@@ -396,6 +397,35 @@ async def test_diagnose_request_is_kept_even_without_service_desk(client, api, e
     await client.post(api(f"/executor/orders/{env.early.id}/reject"), json={"reason": "Сервер неисправен", "comment": "Не включается"})
     (req,) = await session.scalars(select(ServiceRequest))
     assert req.kind == "diagnose" and req.issue_key is None and req.computer_id == env.early.computer_id and req.pool_id
+
+
+async def _open_prepare_request(env, booking_id: int, key: str, category: str = "new") -> int:
+    async with SessionLocal() as s:
+        req = ServiceRequest(kind="prepare", user_id=env.owner.id, booking_id=booking_id, issue_key=key, summary="s", description="d",
+                             status_category=category, last_checked_at=datetime.now(timezone.utc))
+        s.add(req)
+        await s.commit()
+        return req.id
+
+
+async def _checked_at(req_id: int):
+    async with SessionLocal() as s:
+        return (await s.get(ServiceRequest, req_id)).last_checked_at
+
+
+@pytest.mark.parametrize("action", ["reject", "result"])
+async def test_closing_or_preparing_order_makes_worker_recheck_its_jira_task_at_once(client, api, env, action):
+    """Задача в Jira закрывается на ближайшем круге worker'а, а не через 2 минуты после отклонения или подготовки."""
+    mine = await _open_prepare_request(env, env.early.id, "HMS-1")
+    done = await _open_prepare_request(env, env.early.id, "HMS-2", category="done")
+    other = await _open_prepare_request(env, env.late.id, "HMS-3")
+
+    body = REJECT if action == "reject" else RESULT
+    assert (await client.post(api(f"/executor/orders/{env.early.id}/{action}"), json=body)).status_code == 200
+
+    assert await _checked_at(mine) is None  # worker берёт такие первыми
+    assert await _checked_at(done) is not None  # уже закрытая задача и чужой заказ не трогаются
+    assert await _checked_at(other) is not None
 
 
 async def test_plain_rejection_creates_no_diagnose_request(client, api, env, sd):  # noqa: F811
