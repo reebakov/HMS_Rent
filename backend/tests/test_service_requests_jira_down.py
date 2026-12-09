@@ -28,6 +28,7 @@ def cfg(monkeypatch):
 @pytest.fixture
 def jira():
     with respx.mock(assert_all_called=False) as router:
+        router.get("https://jira.test/rest/api/2/user/search").respond(200, json=[])  # поиск логина автора заявки
         yield router
 
 
