@@ -2,7 +2,7 @@ import { ArrowRight, SearchX } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { EmptyState, Skeleton } from '@/components/ui/card'
 import { DataState, type QueryLike } from '@/components/ui/data-state'
-import { Location, SpecGrid } from './SpecGrid'
+import { Location, PowerScore, SpecGrid } from './SpecGrid'
 import type { Computer } from '@/lib/types'
 import { computerSpecs } from '@/lib/utils'
 
@@ -55,6 +55,7 @@ function CompactRows({ computers, onOpen, onBook, selection }: RowsProps) {
             >
               {c.name}
             </button>
+            <PowerScore score={c.power_score} />
 
             <div className="hidden min-w-0 flex-1 items-center gap-3 text-xs text-muted-foreground sm:flex">
               <span className="truncate">{computerSpecs(c)}</span>
@@ -90,6 +91,7 @@ function CardRows({ computers, onOpen, onBook, selection }: RowsProps) {
           <button onClick={() => onOpen(c.id)} className="min-w-[150px] text-left md:w-40 md:shrink-0">
             <p className="flex items-center gap-1.5 text-base font-semibold tracking-tight group-hover:text-primary">
               {c.name}
+              <PowerScore score={c.power_score} />
             </p>
             <p className="mt-0.5 font-mono text-xs text-muted-foreground">{c.hostname ?? c.insight_key}</p>
             <div className="mt-1.5">

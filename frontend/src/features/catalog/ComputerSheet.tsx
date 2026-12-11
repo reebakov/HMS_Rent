@@ -31,7 +31,7 @@ export function ComputerSheet({
       description={
         data && (
           <span className="flex flex-wrap items-center gap-2">
-            <TierBadge tier={data.tier} />
+            <TierBadge tier={data.tier} score={data.power_score} />
             <StatusBadge status={data.status} />
             {data.insight_key && <span className="font-mono text-xs">{data.insight_key}</span>}
           </span>

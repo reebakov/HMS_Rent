@@ -129,6 +129,7 @@ function Dashboard({ machines }: { machines: FleetMachine[] }) {
               <Th>Имя</Th>
               <Th>ЦОД</Th>
               <Th>Категория</Th>
+              <Th>Рейтинг</Th>
               <Th>Процессор</Th>
               <Th>ОЗУ</Th>
               <Th>Диск</Th>
@@ -143,6 +144,7 @@ function Dashboard({ machines }: { machines: FleetMachine[] }) {
               <td className="px-4 py-2.5 font-medium">{m.name}</td>
               <td className="px-4 py-2.5">{m.location}</td>
               <td className="px-4 py-2.5">{TIERS[m.tier].short}</td>
+              <td className="px-4 py-2.5 tabular">{m.power_score ?? '—'}</td>
               <td className="px-4 py-2.5">{`${m.cpu ?? '—'}${m.cpu_cores ? ` · ${m.cpu_cores} ядер` : ''}`}</td>
               <td className="px-4 py-2.5 tabular">{m.ram_gb ? `${m.ram_gb} ГБ` : '—'}</td>
               <td className="px-4 py-2.5">{m.storage ?? '—'}</td>

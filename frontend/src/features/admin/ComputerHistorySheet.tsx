@@ -68,7 +68,7 @@ export function ComputerHistorySheet({ computerId, onClose }: { computerId: numb
       description={
         c && (
           <span className="flex flex-wrap items-center gap-2">
-            <TierBadge tier={c.tier} />
+            <TierBadge tier={c.tier} score={c.power_score} />
             <StatusBadge status={c.status} />
             {c.pool ? <Badge>Пул: {c.pool.name}</Badge> : <Badge tone="warning">Не в пуле</Badge>}
             {c.is_archived && <Badge tone="danger">Нет в Insight</Badge>}

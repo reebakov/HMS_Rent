@@ -7,6 +7,7 @@
   insight-check [--sample 5] [--query IQL]       — проверить подключение к Insight и маппинг
   insight-check --breakdown Type                 — сколько объектов с каждым значением атрибута
   sd-transitions <ключ>                          — какие переходы Jira доступны сервисной учётке на задаче и видна ли история
+  hardware-check                                 — процессоры и видеокарты парка, которых нет в таблице баллов рейтинга
   push-pools                                     — записать в Insight («Пул выдачи») пулы всех ПК, что сейчас на портале
 """
 import argparse
@@ -15,7 +16,7 @@ import getpass
 import json
 import sys
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 
 from app.core.config import settings
 from app.core.security import hash_password
@@ -93,6 +94,7 @@ async def insight_check(sample: int, query: str | None, breakdown: str | None) -
 
     from app.integrations.insight.client import InsightClient
     from app.integrations.insight.mapping import load_mapping, map_object
+    from app.services.rating import power_score
     from app.services.tiering import classify
 
     path = settings.path(settings.insight_mapping_file or "config/insight_mapping.yaml")
@@ -141,17 +143,41 @@ async def insight_check(sample: int, query: str | None, breakdown: str | None) -
                 print("⚠ В Insight нет атрибутов из маппинга (проверьте написание): " + "; ".join(missing))
         for obj in objects:
             data = map_object(obj, mapping)
-            tier = data.tier or classify(is_virtual=data.is_virtual, ram_gb=data.ram_gb, gpu=data.gpu)
+            score = power_score(
+                is_virtual=data.is_virtual, cpu=data.cpu, ram_gb=data.ram_gb, gpu=data.gpu,
+                storage=data.storage, storage_gb=data.storage_gb,
+            )
+            tier = data.tier or classify(is_virtual=data.is_virtual, score=score)
             print(f"\n— {obj.key} {obj.label} [{obj.object_type}]")
             print("  в Insight:", json.dumps(obj.attributes, ensure_ascii=False))
             print(f"  на портале: CPU={data.cpu} | ОЗУ={data.ram_gb} ГБ | GPU={data.gpu} | диск={data.storage} | "
-                  f"статус «{data.insight_status}» → {data.status} | категория {tier}")
+                  f"статус «{data.insight_status}» → {data.status} | рейтинг {score} | категория {tier}")
             print(f"  аренда: пул={data.pool_name} | команда={data.team_name} | срок={data.usage_until} | "
                   f"заказ №={data.order_number}")
         if not objects:
             print("Запрос ничего не вернул — проверьте query и права учётки на схему.")
     finally:
         await client.close()
+
+
+async def hardware_check() -> None:
+    """Какие процессоры и видеокарты парка не описаны в config/hardware_scores.yaml (у таких ПК нет рейтинга)."""
+    from app.services.rating import unknown_models
+
+    async with SessionLocal() as session:
+        rows = (await session.execute(
+            select(Computer.cpu, Computer.gpu).where(Computer.is_archived.is_(False), Computer.is_virtual.is_(False))
+        )).all()
+        scored = await session.scalar(
+            select(func.count()).where(Computer.is_archived.is_(False), Computer.power_score.is_not(None))
+        )
+    print(f"ПК без ВМ: {len(rows)}, с рейтингом: {scored}")
+    unknown = unknown_models([(cpu, gpu) for cpu, gpu in rows])
+    for kind, title in (("cpu", "Процессоры"), ("gpu", "Видеокарты")):
+        print(f"\n{title} без балла:" + ("" if unknown[kind] else " нет"))
+        for name, count in sorted(unknown[kind].items(), key=lambda x: -x[1]):
+            print(f"  {count:4d}  {name}")
+    print("\nДобавьте модели в config/hardware_scores.yaml (балл PassMark) — рейтинг появится при ближайшей синхронизации.")
 
 
 async def sd_check() -> None:
@@ -207,6 +233,7 @@ def main() -> None:
     sub.add_parser("users")
     sub.add_parser("push-pools")
     sub.add_parser("sd-check")
+    sub.add_parser("hardware-check")
     sub.add_parser("sd-transitions").add_argument("issue_key")
     p = sub.add_parser("insight-check")
     p.add_argument("--sample", type=int, default=5, help="сколько объектов показать")
@@ -216,6 +243,7 @@ def main() -> None:
 
     commands = {
         "sd-check": sd_check,
+        "hardware-check": hardware_check,
         "sd-transitions": lambda: sd_transitions(args.issue_key),
         "create-admin": lambda: create_admin(args.username, args.name),
         "set-password": lambda: set_password(args.username),

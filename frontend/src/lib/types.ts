@@ -50,6 +50,7 @@ export interface Computer {
   insight_key: string | null
   is_virtual: boolean
   tier: Tier
+  power_score: number | null // рейтинг мощности 0–100; нет у ВМ и у ПК с неопознанным железом
   cpu: string | null
   cpu_cores: number | null
   ram_gb: number | null
@@ -746,6 +747,7 @@ export interface FleetMachine {
   id: number
   name: string
   tier: Tier
+  power_score: number | null
   cpu: string | null
   cpu_cores: number | null
   ram_gb: number | null

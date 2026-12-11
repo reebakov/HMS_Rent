@@ -49,13 +49,18 @@ export function VmStatusBadge({ status }: { status: VmStatus }) {
   )
 }
 
-export function TierBadge({ tier }: { tier: Tier }) {
+/** Категория мощности; с рейтингом (0–100) выглядит как «Средний · 38» */
+export function TierBadge({ tier, score }: { tier: Tier; score?: number | null }) {
   const t = TIERS[tier]
   const Icon = t.icon
   return (
-    <span className={cn('inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium', t.accent)}>
+    <span
+      className={cn('inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium', t.accent)}
+      title={score == null ? undefined : 'Рейтинг мощности: от 0 до 100 по процессору, ОЗУ, видеокарте и диску'}
+    >
       <Icon className="h-3.5 w-3.5" />
       {t.short}
+      {score != null && <span className="tabular opacity-80">· {score}</span>}
     </span>
   )
 }

@@ -151,7 +151,7 @@ async def csv_rows(session, **kw) -> tuple[str, list[list[str]]]:
 
 
 async def test_csv_excel_format_and_cyrillic(session, make_computer, make_pool, make_department, make_user):
-    comp = await make_computer("Ж-01", status="booked", tier="powerful", cpu="Intel", ram_gb=32,
+    comp = await make_computer("Ж-01", status="booked", tier="powerful", power_score=62, cpu="Intel", ram_gb=32,
                                pool=await make_pool("Основной"), usage_until=date(2030, 5, 17), order_number=7,
                                insight_status="В использовании", insight_key="ITAM-9")
     dept = await make_department("Тестирование (QA)")
@@ -160,11 +160,11 @@ async def test_csv_excel_format_and_cyrillic(session, make_computer, make_pool, 
     await add_booking(session, comp, await make_user("u"), dept, requester_name="Пётр Петров", requester_nick="petya",
                       booked_at=datetime(2026, 1, 15, 21, 30, tzinfo=timezone.utc))
     text, rows = await csv_rows(session)
-    assert text.startswith("﻿") and text.split("\n")[0].count(";") == 19  # BOM + разделитель «;»
+    assert text.startswith("﻿") and text.split("\n")[0].count(";") == 20  # BOM + разделитель «;»
     header, row = rows[0], rows[1]
-    assert len(rows) == 2 and len(row) == len(header) == 20
+    assert len(rows) == 2 and len(row) == len(header) == 21
     data = dict(zip(header, row, strict=True))
-    assert data["ПК"] == "Ж-01" and data["Категория"] == "Мощный" and data["Статус портала"] == "Забронирован"
+    assert data["ПК"] == "Ж-01" and data["Категория"] == "Мощный" and data["Рейтинг"] == "62" and data["Статус портала"] == "Забронирован"
     assert data["Пул выдачи"] == "Основной" and data["Команда-получатель"] == "Тестирование (QA)"
     assert data["Забронировал"] == "Пётр Петров" and data["Ник"] == "petya"
     assert data["С даты"] == "16.01.2026 00:30"  # время в часовом поясе портала (Europe/Moscow)
@@ -176,7 +176,7 @@ async def test_csv_escapes_special_characters(session, make_computer, make_user,
     comp = await make_computer("A1", status="booked", location=nasty, os="a,b", gpu='say "hi"')
     await add_booking(session, comp, await make_user("u"), await make_department("QA"), requester_name=nasty)
     text, rows = await csv_rows(session)
-    assert len(rows) == 2 and len(rows[1]) == 20  # перенос строки внутри поля не ломает структуру
+    assert len(rows) == 2 and len(rows[1]) == 21  # перенос строки внутри поля не ломает структуру
     data = dict(zip(rows[0], rows[1], strict=True))
     assert data["Расположение"] == nasty and data["Забронировал"] == nasty
     assert data["ОС"] == "a,b" and data["Видеокарта"] == 'say "hi"'

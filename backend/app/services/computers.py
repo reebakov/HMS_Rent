@@ -38,7 +38,7 @@ async def update(session: AsyncSession, admin: User, computer_id: int, data: Com
     changes = data.model_dump(exclude_unset=True)
     if "tier_override" in changes:
         comp.tier_override = changes["tier_override"].value if changes["tier_override"] else None
-        comp.tier = comp.tier_override or classify(is_virtual=comp.is_virtual, ram_gb=comp.ram_gb, gpu=comp.gpu)
+        comp.tier = comp.tier_override or classify(is_virtual=comp.is_virtual, score=comp.power_score)
     if "note" in changes:
         comp.note = changes["note"] or None
     add_event(

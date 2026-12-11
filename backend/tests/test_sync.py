@@ -12,7 +12,7 @@ from app.services.sync import SYNC_LOCK_KEY, run_sync
 from app.services.tiering import classify
 from tests.sync_fakes import FakeInsight, add_booking, events_of, insight_obj, patch_source, reload_computers
 
-RAM, GPU = "ОЗУ", "Видеокарта"
+RAM, GPU, CPU = "ОЗУ", "Видеокарта", "Процессор"
 
 
 def use(monkeypatch, *objects, **kw) -> FakeInsight:
@@ -74,9 +74,10 @@ async def test_new_object_after_first_import_creates_event(session, monkeypatch)
 
 
 async def test_changed_attributes_counted_as_update(session, monkeypatch):
-    use(monkeypatch, insight_obj(1, "A001", **{RAM: "8 GB"}))
+    hardware = {CPU: "Intel Core i5-9400", GPU: "NVIDIA GeForce GTX 1650"}
+    use(monkeypatch, insight_obj(1, "A001", **hardware, **{RAM: "8 GB"}))
     await run_sync(session)
-    use(monkeypatch, insight_obj(1, "A001", **{RAM: "16 GB"}))
+    use(monkeypatch, insight_obj(1, "A001", **hardware, **{RAM: "16 GB"}))
     run = await run_sync(session)
     assert run.updated == 1
     c = (await reload_computers(session))["A001"]
@@ -389,47 +390,38 @@ async def test_concurrent_sync_is_skipped(session, monkeypatch):
     assert await count(session, Computer) == 0
 
 
-# ---------- категории ----------
+# ---------- категории и рейтинг ----------
 
-@pytest.mark.parametrize("ram,expected", [
-    (None, "weak"), (4, "weak"), (8, "weak"), (14, "weak"),
-    (15, "medium"), (16, "medium"), (31, "medium"),
-    (32, "powerful"), (64, "powerful"),
+@pytest.mark.parametrize("is_virtual,score,expected", [
+    (False, None, "weak"), (False, 10, "weak"), (False, 24, "weak"),
+    (False, 25, "medium"), (False, 39, "medium"),
+    (False, 40, "powerful"), (False, 100, "powerful"),
+    (True, 90, "vm"), (True, None, "vm"),
 ])
-def test_classify_ram_boundaries(ram, expected):
-    assert classify(is_virtual=False, ram_gb=ram, gpu=None) == expected
+def test_classify_by_score(is_virtual, score, expected):
+    assert classify(is_virtual=is_virtual, score=score) == expected
 
 
-@pytest.mark.parametrize("gpu,expected", [
-    ("Intel UHD Graphics 630", "weak"),
-    ("NVIDIA GTX 1050 Ti", "medium"), ("GTX 1650", "medium"), ("Radeon RX 580", "medium"),
-    ("NVIDIA RTX 3060", "powerful"), ("rtx 4090", "powerful"), ("GTX 1660 Super", "powerful"),
-    ("Radeon RX 6600", "powerful"), ("RTX A4000", "powerful"),
-    (None, "weak"), ("", "weak"),
+@pytest.mark.parametrize("attrs,expected_tier", [
+    ({CPU: "Intel Core i3-10105F", RAM: "8 GB", GPU: "Intel UHD Graphics 630"}, "weak"),
+    ({CPU: "Intel Core i5-9400", RAM: "16 GB", GPU: "NVIDIA GeForce GTX 1650"}, "medium"),
+    ({CPU: "Intel Core i5-13400", RAM: "32 GB", GPU: "NVIDIA GeForce RTX 3050"}, "powerful"),
+    ({CPU: "Неизвестный процессор", RAM: "64 GB", GPU: "NVIDIA GeForce RTX 3050"}, "weak"),  # без рейтинга — слабый
+    ({RAM: "32"}, "weak"),
 ])
-def test_classify_gpu_patterns(gpu, expected):
-    assert classify(is_virtual=False, ram_gb=8, gpu=gpu) == expected
-
-
-def test_classify_gpu_beats_ram_and_virtual_beats_all():
-    assert classify(is_virtual=False, ram_gb=8, gpu="RTX 3070") == "powerful"
-    assert classify(is_virtual=False, ram_gb=64, gpu="GTX 1050") == "powerful"  # больший класс побеждает
-    assert classify(is_virtual=True, ram_gb=64, gpu="RTX 3070") == "vm"
-
-
-@pytest.mark.parametrize("ram_attr,expected", [("8 GB", "weak"), ("15GB", "medium"), ("16384 MB", "medium"),
-                                               ("32", "powerful")])
-async def test_sync_assigns_tier_from_ram(session, monkeypatch, ram_attr, expected):
-    use(monkeypatch, insight_obj(1, "A001", **{RAM: ram_attr}))
+async def test_sync_assigns_score_and_tier(session, monkeypatch, attrs, expected_tier):
+    use(monkeypatch, insight_obj(1, "A001", **attrs))
     await run_sync(session)
-    assert (await reload_computers(session))["A001"].tier == expected
+    c = (await reload_computers(session))["A001"]
+    assert c.tier == expected_tier
+    assert (c.power_score is not None) == (CPU in attrs and "Неизвестный" not in attrs[CPU])
 
 
 async def test_sync_virtual_object_is_vm_tier(session, monkeypatch):
     use(monkeypatch, insight_obj(1, "V001", otype="Виртуальная машина", **{RAM: "64 GB"}))
     await run_sync(session)
     c = (await reload_computers(session))["V001"]
-    assert c.is_virtual and c.tier == "vm"
+    assert c.is_virtual and c.tier == "vm" and c.power_score is None
 
 
 async def test_tier_override_wins_and_survives_resync(session, monkeypatch, make_computer):

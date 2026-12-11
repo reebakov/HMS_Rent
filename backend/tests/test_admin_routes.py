@@ -246,10 +246,10 @@ async def test_update_computer_tier_override_sets_tier(client, boss, api, make_c
 
 
 async def test_update_computer_clearing_override_reclassifies(client, boss, api, make_computer):
-    comp = await make_computer("A1", ram_gb=32, tier="weak", tier_override="weak")
+    comp = await make_computer("A1", power_score=60, tier="weak", tier_override="weak")
     r = await client.patch(api(f"/admin/computers/{comp.id}"), json={"tier_override": None})
     assert r.status_code == 200
-    assert r.json()["tier_override"] is None and r.json()["tier"] == "powerful"  # 32 ГБ — мощный
+    assert r.json()["tier_override"] is None and r.json()["tier"] == "powerful"  # рейтинг 60 — мощный
     db = await fresh(Computer, comp.id)
     assert (db.tier, db.tier_override) == ("powerful", None)
 
