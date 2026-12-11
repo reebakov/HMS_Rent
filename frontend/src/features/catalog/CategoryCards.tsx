@@ -82,11 +82,11 @@ export function CategoryCards({
                 const s = byTier[tier]
                 const active = tier === value
                 const Icon = meta.icon
-                const ram =
-                  s?.min_ram_gb && s.max_ram_gb
-                    ? s.min_ram_gb === s.max_ram_gb
-                      ? `${s.min_ram_gb} ГБ ОЗУ`
-                      : `${s.min_ram_gb}–${s.max_ram_gb} ГБ ОЗУ`
+                const score =
+                  s?.min_score != null && s.max_score != null
+                    ? s.min_score === s.max_score
+                      ? `Рейтинг ${s.min_score}`
+                      : `Рейтинг ${s.min_score}–${s.max_score}`
                     : null
                 return (
                   <button
@@ -100,7 +100,7 @@ export function CategoryCards({
                     <div className="min-w-0 flex-1">
                       <p className="text-[15px] font-semibold">{meta.label}</p>
                       <p className="text-[13px] text-muted-foreground">{meta.hint}</p>
-                      {ram && <p className="mt-0.5 text-xs font-medium text-muted-foreground">{ram}</p>}
+                      {score && <p className="mt-0.5 text-xs font-medium text-muted-foreground">{score}</p>}
                     </div>
                     <div className="shrink-0 text-right">
                       <p className="text-2xl font-semibold tabular leading-none">{s?.available ?? 0}</p>

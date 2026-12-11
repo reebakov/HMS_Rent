@@ -14,9 +14,9 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 vi.mock('@/auth/AuthProvider', () => ({ useSession: () => makeSession() }))
 
 const summary: TierSummary[] = [
-  { tier: 'weak', available: 1, total: 1, min_ram_gb: 8, max_ram_gb: 8 },
-  { tier: 'medium', available: 2, total: 2, min_ram_gb: 16, max_ram_gb: 32 },
-  { tier: 'powerful', available: 1, total: 1, min_ram_gb: 64, max_ram_gb: 64 },
+  { tier: 'weak', available: 1, total: 1, min_score: 21, max_score: 21 },
+  { tier: 'medium', available: 2, total: 2, min_score: 28, max_score: 47 },
+  { tier: 'powerful', available: 1, total: 1, min_score: 72, max_score: 72 },
 ]
 
 let computers: Computer[]

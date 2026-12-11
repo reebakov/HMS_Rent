@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { countByGroup, countByTier, matches, NO_FILTERS, placeStats, statusGroup } from './fleet'
+import { countByGroup, countByTier, matches, nextSort, NO_FILTERS, placeStats, sortMachines, statusGroup, type FleetSortKey } from './fleet'
 import type { FleetMachine } from './types'
 
 const m = (over: Partial<FleetMachine>): FleetMachine => ({
-  id: 1, name: 'A1', tier: 'medium', power_score: 38, cpu: 'Intel Core i5', cpu_cores: 8, ram_gb: 16, storage: 'SSD 512 ГБ', gpu: null,
+  id: 1, name: 'A1', tier: 'medium', power_score: 38, cpu: 'Intel Core i5', cpu_cores: 8, ram_gb: 16, storage: 'SSD 512 ГБ', storage_gb: 512, gpu: null,
   os: 'Windows 11', location: 'Godzen', status: 'available', ...over,
 })
 
@@ -53,5 +53,50 @@ describe('счётчики', () => {
       { location: 'Godzen', total: 2, busy: 1, free: 1 },
       { location: 'Sib', total: 1, busy: 0, free: 0 },
     ])
+  })
+})
+
+describe('sortMachines', () => {
+  const list = [
+    m({ id: 1, name: 'A10', ram_gb: 16, power_score: 40, tier: 'powerful', cpu: 'Ryzen 7', storage_gb: 512, status: 'booked', os: 'Windows 11' }),
+    m({ id: 2, name: 'A9', ram_gb: 8, power_score: 20, tier: 'weak', cpu: 'Intel Core i3', storage_gb: 1024, status: 'available', os: null }),
+    m({ id: 3, name: 'A100', ram_gb: null, power_score: null, tier: 'medium', cpu: null, storage_gb: null, status: 'cleaning', os: 'Ubuntu' }),
+  ]
+  const names = (key: FleetSortKey, dir: 'asc' | 'desc') => sortMachines(list, { key, dir }).map((x) => x.name)
+
+  it('без сортировки — исходный порядок и тот же массив', () => expect(sortMachines(list, null)).toBe(list))
+
+  it('имя — естественный порядок: A9 раньше A10, A10 раньше A100', () => {
+    expect(names('name', 'asc')).toEqual(['A9', 'A10', 'A100'])
+    expect(names('name', 'desc')).toEqual(['A100', 'A10', 'A9'])
+  })
+
+  it.each<[FleetSortKey, string[], string[]]>([
+    ['ram', ['A9', 'A10', 'A100'], ['A10', 'A9', 'A100']], // пустое — в конце при любом направлении
+    ['power', ['A9', 'A10', 'A100'], ['A10', 'A9', 'A100']],
+    ['storage', ['A10', 'A9', 'A100'], ['A9', 'A10', 'A100']], // по объёму, а не по тексту
+    ['cpu', ['A9', 'A10', 'A100'], ['A10', 'A9', 'A100']],
+    ['os', ['A100', 'A10', 'A9'], ['A10', 'A100', 'A9']],
+    ['tier', ['A9', 'A100', 'A10'], ['A10', 'A100', 'A9']], // слабый < средний < мощный
+    ['status', ['A9', 'A10', 'A100'], ['A100', 'A10', 'A9']], // свободен < занят < другие
+  ])('%s: по возрастанию и по убыванию', (key, asc, desc) => {
+    expect(names(key, 'asc')).toEqual(asc)
+    expect(names(key, 'desc')).toEqual(desc)
+  })
+
+  it('равные значения остаются в исходном порядке, исходный массив не меняется', () => {
+    const same = [m({ id: 1, name: 'B', ram_gb: 16 }), m({ id: 2, name: 'A', ram_gb: 16 })]
+    expect(sortMachines(same, { key: 'ram', dir: 'desc' }).map((x) => x.name)).toEqual(['B', 'A'])
+    expect(list.map((x) => x.name)).toEqual(['A10', 'A9', 'A100'])
+  })
+})
+
+describe('nextSort', () => {
+  it('возрастание → убывание → сброс; другой столбец начинается с возрастания', () => {
+    const asc = nextSort(null, 'ram')
+    expect(asc).toEqual({ key: 'ram', dir: 'asc' })
+    expect(nextSort(asc, 'ram')).toEqual({ key: 'ram', dir: 'desc' })
+    expect(nextSort({ key: 'ram', dir: 'desc' }, 'ram')).toBeNull()
+    expect(nextSort({ key: 'ram', dir: 'desc' }, 'name')).toEqual({ key: 'name', dir: 'asc' })
   })
 })

@@ -6,19 +6,19 @@ import { stubQuery } from '@/test/helpers'
 import type { TierSummary } from '@/lib/types'
 
 const summary: TierSummary[] = [
-  { tier: 'weak', available: 3, total: 5, min_ram_gb: 8, max_ram_gb: 8 },
-  { tier: 'medium', available: 1, total: 4, min_ram_gb: 16, max_ram_gb: 32 },
-  { tier: 'powerful', available: 0, total: 2, min_ram_gb: null, max_ram_gb: null },
-  { tier: 'vm', available: 0, total: 0, min_ram_gb: null, max_ram_gb: null },
+  { tier: 'weak', available: 3, total: 5, min_score: 21, max_score: 21 },
+  { tier: 'medium', available: 1, total: 4, min_score: 28, max_score: 47 },
+  { tier: 'powerful', available: 0, total: 2, min_score: null, max_score: null },
+  { tier: 'vm', available: 0, total: 0, min_score: null, max_score: null },
 ]
 
 describe('CategoryCards', () => {
-  it('показывает карточки категорий с числом свободных и диапазоном ОЗУ', () => {
+  it('показывает карточки категорий с числом свободных и диапазоном рейтинга', () => {
     render(<CategoryCards query={stubQuery({ data: summary })} value="medium" onChange={() => undefined} />)
     expect(screen.getByRole('button', { name: /Слабые/ })).toHaveTextContent('3')
     expect(screen.getByRole('button', { name: /Слабые/ })).toHaveTextContent('из 5')
-    expect(screen.getByRole('button', { name: /Слабые/ })).toHaveTextContent('8 ГБ ОЗУ')
-    expect(screen.getByRole('button', { name: /Средние/ })).toHaveTextContent('16–32 ГБ ОЗУ')
+    expect(screen.getByRole('button', { name: /Слабые/ })).toHaveTextContent('Рейтинг 21')
+    expect(screen.getByRole('button', { name: /Средние/ })).toHaveTextContent('Рейтинг 28–47')
   })
 
   it('скрывает категории без единого ПК (vm с total=0)', () => {

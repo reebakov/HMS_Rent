@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { DataTable, Th } from './table'
 
 const renderTable = () =>
@@ -39,5 +40,21 @@ describe('DataTable', () => {
     renderTable()
     expect(screen.getByRole('columnheader', { name: 'Сейчас ПК' })).toHaveClass('text-right')
     expect(screen.getByRole('columnheader', { name: 'Отдел' })).not.toHaveClass('text-right')
+  })
+})
+
+describe('Th с сортировкой', () => {
+  it.each([['asc', 'ascending'], ['desc', 'descending'], [null, 'none']] as const)('направление %s → aria-sort «%s»', (dir, aria) => {
+    render(<DataTable head={<Th sort={{ dir, onToggle: () => undefined }}>ОЗУ</Th>}><tr /></DataTable>)
+    expect(screen.getByRole('columnheader', { name: 'ОЗУ' })).toHaveAttribute('aria-sort', aria)
+  })
+
+  it('заголовок — кнопка: клик вызывает onToggle; без sort кнопки и aria-sort нет', async () => {
+    const onToggle = vi.fn()
+    render(<DataTable head={<><Th sort={{ dir: null, onToggle }}>ОЗУ</Th><Th>Диск</Th></>}><tr /></DataTable>)
+    await userEvent.click(screen.getByRole('button', { name: 'ОЗУ' }))
+    expect(onToggle).toHaveBeenCalledOnce()
+    expect(screen.getAllByRole('button')).toHaveLength(1)
+    expect(screen.getByRole('columnheader', { name: 'Диск' })).not.toHaveAttribute('aria-sort')
   })
 })

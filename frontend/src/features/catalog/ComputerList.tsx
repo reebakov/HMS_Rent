@@ -55,7 +55,6 @@ function CompactRows({ computers, onOpen, onBook, selection }: RowsProps) {
             >
               {c.name}
             </button>
-            <PowerScore score={c.power_score} />
 
             <div className="hidden min-w-0 flex-1 items-center gap-3 text-xs text-muted-foreground sm:flex">
               <span className="truncate">{computerSpecs(c)}</span>
@@ -66,6 +65,7 @@ function CompactRows({ computers, onOpen, onBook, selection }: RowsProps) {
             <div className="hidden sm:block">
               <Location value={c.location} />
             </div>
+            <PowerScore score={c.power_score} tier={c.tier} />
             {!selection && (
               <Button size="sm" className="h-7 px-3 text-xs" onClick={() => onBook(c)}>
                 Забронировать
@@ -91,7 +91,6 @@ function CardRows({ computers, onOpen, onBook, selection }: RowsProps) {
           <button onClick={() => onOpen(c.id)} className="min-w-[150px] text-left md:w-40 md:shrink-0">
             <p className="flex items-center gap-1.5 text-base font-semibold tracking-tight group-hover:text-primary">
               {c.name}
-              <PowerScore score={c.power_score} />
             </p>
             <p className="mt-0.5 font-mono text-xs text-muted-foreground">{c.hostname ?? c.insight_key}</p>
             <div className="mt-1.5">
@@ -102,6 +101,7 @@ function CardRows({ computers, onOpen, onBook, selection }: RowsProps) {
           <SpecGrid computer={c} className="flex-1" />
 
           <div className="flex shrink-0 items-center gap-2 md:justify-end">
+            <PowerScore score={c.power_score} tier={c.tier} />
             <Button variant="ghost" size="sm" onClick={() => onOpen(c.id)}>
               Подробнее
             </Button>

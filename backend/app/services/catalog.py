@@ -45,8 +45,8 @@ async def tier_summary(session: AsyncSession, user: User) -> list[TierSummary]:
             Computer.tier,
             func.count(Computer.id).filter(AVAILABLE),
             func.count(Computer.id),
-            func.min(Computer.ram_gb).filter(AVAILABLE),
-            func.max(Computer.ram_gb).filter(AVAILABLE),
+            func.min(Computer.power_score).filter(AVAILABLE),
+            func.max(Computer.power_score).filter(AVAILABLE),
         )
         .where(*_visible(user))
         .group_by(Computer.tier)
@@ -55,7 +55,7 @@ async def tier_summary(session: AsyncSession, user: User) -> list[TierSummary]:
     result = []
     for tier in Tier:
         available, total, lo, hi = data.get(tier.value, (0, 0, None, None))
-        result.append(TierSummary(tier=tier.value, available=available, total=total, min_ram_gb=lo, max_ram_gb=hi))
+        result.append(TierSummary(tier=tier.value, available=available, total=total, min_score=lo, max_score=hi))
     return result
 
 

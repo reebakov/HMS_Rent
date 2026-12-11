@@ -12,6 +12,7 @@ class FleetMachine(ORMModel):
     cpu_cores: int | None
     ram_gb: int | None
     storage: str | None
+    storage_gb: int | None
     gpu: str | None
     os: str | None
     location: str

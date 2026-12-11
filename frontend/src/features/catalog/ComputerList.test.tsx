@@ -62,8 +62,12 @@ describe('ComputerList', () => {
   it.each([['карточки', false], ['компактный режим', true]])('%s: рейтинг мощности виден, у ПК без рейтинга его нет', (_, compact) => {
     const data = [makeComputer({ id: 1, name: 'PC-001', power_score: 62 }), makeComputer({ id: 2, name: 'VM-002', power_score: null })]
     render(<ComputerList query={stubQuery({ data })} compact={compact} onOpen={noop} onBook={noop} onReset={noop} />)
-    expect(screen.getByTitle(/Рейтинг мощности/)).toHaveTextContent('62')
+    const badge = screen.getByTitle(/Рейтинг мощности/)
+    expect(badge).toHaveTextContent('62')
+    expect(badge).toHaveClass('text-blue-700') // цвет категории (по умолчанию makeComputer — «Средний»)
     expect(screen.getAllByTitle(/Рейтинг мощности/)).toHaveLength(1)
+    // рядом с кнопкой брони, а не у названия
+    expect(badge.parentElement).toContainElement(screen.getAllByRole('button', { name: /Забронировать/ })[0])
   })
 
   it('компактный режим: краткая строка «процессор · ОЗУ · видеокарта»', async () => {

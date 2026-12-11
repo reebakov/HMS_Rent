@@ -1,3 +1,4 @@
+import { TIER_ORDER } from './dictionaries'
 import type { ComputerStatus, FleetMachine, Tier } from './types'
 
 /** Группы статусов дашборда: занят — бронь на портале или занят в Insight; остальное (резерв, очистка, неизвестно) — «другие» */
@@ -65,4 +66,51 @@ export function placeStats(machines: FleetMachine[]): PlaceStat[] {
     stats.set(m.location, s)
   }
   return [...stats.values()]
+}
+
+export type FleetSortKey = 'name' | 'location' | 'tier' | 'power' | 'cpu' | 'ram' | 'storage' | 'gpu' | 'os' | 'status'
+export interface FleetSort {
+  key: FleetSortKey
+  dir: 'asc' | 'desc'
+}
+
+const GROUP_ORDER: StatusGroup[] = ['free', 'busy', 'other']
+const text = (v: string | null) => v?.trim() || null
+
+/** Значение столбца для сортировки: строки и числа сравниваются каждая по-своему, пустое (null) всегда в конце */
+function sortValue(m: FleetMachine, key: FleetSortKey): string | number | null {
+  switch (key) {
+    case 'name': return m.name
+    case 'location': return m.location
+    case 'tier': return TIER_ORDER.indexOf(m.tier)
+    case 'power': return m.power_score
+    case 'cpu': return text(m.cpu)
+    case 'ram': return m.ram_gb
+    case 'storage': return m.storage_gb
+    case 'gpu': return text(m.gpu)
+    case 'os': return text(m.os)
+    case 'status': return GROUP_ORDER.indexOf(statusGroup(m.status))
+  }
+}
+
+/** Копия списка, отсортированная по столбцу; при равенстве порядок исходный (список уже по ЦОДу и имени). Без sort — как есть */
+export function sortMachines(machines: FleetMachine[], sort: FleetSort | null): FleetMachine[] {
+  if (!sort) return machines
+  const sign = sort.dir === 'asc' ? 1 : -1
+  return machines
+    .map((m, i) => ({ m, i, v: sortValue(m, sort.key) }))
+    .sort((a, b) => {
+      if (a.v === null || b.v === null) return a.v === b.v ? a.i - b.i : a.v === null ? 1 : -1 // пустое — в конце при любом направлении
+      const cmp = typeof a.v === 'number' && typeof b.v === 'number'
+        ? a.v - b.v
+        : String(a.v).localeCompare(String(b.v), 'ru', { numeric: true, sensitivity: 'base' })
+      return cmp * sign || a.i - b.i
+    })
+    .map(({ m }) => m)
+}
+
+/** Клик по заголовку: по возрастанию → по убыванию → снова исходный порядок; другой столбец — с возрастания */
+export function nextSort(current: FleetSort | null, key: FleetSortKey): FleetSort | null {
+  if (current?.key !== key) return { key, dir: 'asc' }
+  return current.dir === 'asc' ? { key, dir: 'desc' } : null
 }
