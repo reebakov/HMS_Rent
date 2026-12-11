@@ -9,12 +9,13 @@ async def _fleet(login, api, make_user) -> list[dict]:
 async def test_machine_shows_specs_location_and_status_but_not_people(login, api, make_user, make_computer, make_department):
     qa = await make_department("QA")
     await make_computer("A1", location="Godzen", status=ComputerStatus.booked.value, department_id=qa.id,
-                        cpu="Intel Core i9", cpu_cores=16, ram_gb=64, gpu="RTX 4090", os="Windows 11",
+                        cpu="Intel Core i9", cpu_cores=16, ram_gb=64, storage_gb=1024, gpu="RTX 4090", os="Windows 11",
                         ip_address="10.0.0.5", serial_number="SN1")
 
     (machine,) = await _fleet(login, api, make_user)
 
     assert machine["cpu"] == "Intel Core i9" and machine["ram_gb"] == 64 and machine["gpu"] == "RTX 4090"
+    assert machine["storage_gb"] == 1024
     assert machine["location"] == "Godzen" and machine["status"] == "booked"
     assert not {"department", "department_id", "ip_address", "serial_number", "is_virtual"} & machine.keys()
 

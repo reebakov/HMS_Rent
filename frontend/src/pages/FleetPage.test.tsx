@@ -12,7 +12,7 @@ vi.mock('@/lib/api', async (orig) => ({
 }))
 
 const pc = (over: Partial<FleetMachine>): FleetMachine => ({
-  id: 1, name: 'A1', tier: 'powerful', power_score: 72, cpu: 'Intel Core i9', cpu_cores: 16, ram_gb: 64, storage: 'SSD 1 ТБ',
+  id: 1, name: 'A1', tier: 'powerful', power_score: 72, cpu: 'Intel Core i9', cpu_cores: 16, ram_gb: 64, storage: 'SSD 1 ТБ', storage_gb: 1024,
   gpu: 'RTX 4090', os: 'Windows 11', location: 'Godzen', status: 'booked', ...over,
 })
 
@@ -46,6 +46,33 @@ describe('FleetPage', () => {
     expect(status.getByRole('button', { name: 'Заняты 2' })).toBeInTheDocument()
     expect(status.getByRole('button', { name: 'Свободны 1' })).toBeInTheDocument()
     expect(status.getByRole('button', { name: 'Другие 1' })).toBeInTheDocument()
+  })
+
+  it('клик по заголовку сортирует: по возрастанию, по убыванию, третий клик возвращает исходный порядок', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<FleetPage />)
+    await screen.findByText('Найдено: 4')
+    const header = () => screen.getByRole('columnheader', { name: 'Имя' })
+    await user.click(within(header()).getByRole('button'))
+    expect(header()).toHaveAttribute('aria-sort', 'ascending')
+    await user.click(within(header()).getByRole('button'))
+    expect(rows()).toEqual(['A4', 'A3', 'A2', 'A1'])
+    expect(header()).toHaveAttribute('aria-sort', 'descending')
+    await user.click(within(header()).getByRole('button'))
+    expect(rows()).toEqual(['A1', 'A2', 'A3', 'A4'])
+    expect(header()).toHaveAttribute('aria-sort', 'none')
+  })
+
+  it('сортировка по столбцу работает вместе с фильтрами и переключается между столбцами', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<FleetPage />)
+    await screen.findByText('Найдено: 4')
+    await user.click(within(screen.getByRole('columnheader', { name: 'ЦОД' })).getByRole('button'))
+    await user.click(within(screen.getByRole('columnheader', { name: 'ЦОД' })).getByRole('button')) // убывание: Sib выше Godzen
+    expect(rows()[0]).toBe('A3')
+    await user.click(within(screen.getByRole('columnheader', { name: 'Рейтинг' })).getByRole('button'))
+    expect(screen.getByRole('columnheader', { name: 'ЦОД' })).toHaveAttribute('aria-sort', 'none')
+    expect(screen.getByRole('columnheader', { name: 'Рейтинг' })).toHaveAttribute('aria-sort', 'ascending')
   })
 
   it('«Свободны» оставляет свободные, соседние счётчики не обнуляются, повторный клик снимает фильтр', async () => {

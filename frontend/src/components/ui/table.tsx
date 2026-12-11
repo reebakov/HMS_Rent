@@ -1,3 +1,4 @@
+import { ArrowDown, ArrowUp, ChevronsUpDown } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
@@ -18,7 +19,38 @@ export function DataTable({ head, className, children }: { head: ReactNode; clas
   )
 }
 
-/** Ячейка шапки DataTable; без содержимого — пустой столбец под кнопки действий */
-export function Th({ right, children }: { right?: boolean; children?: ReactNode }) {
-  return <th className={cn('px-4 py-2.5 font-medium', right && 'text-right')}>{children}</th>
+export type SortDir = 'asc' | 'desc'
+
+/**
+ * Ячейка шапки DataTable; без содержимого — пустой столбец под кнопки действий.
+ * С `sort` заголовок — кнопка: dir — текущее направление этого столбца (null — не по нему), onToggle — клик.
+ */
+export function Th({ right, sort, children }: {
+  right?: boolean
+  sort?: { dir: SortDir | null; onToggle: () => void }
+  children?: ReactNode
+}) {
+  const Icon = sort?.dir === 'asc' ? ArrowUp : sort?.dir === 'desc' ? ArrowDown : ChevronsUpDown
+  return (
+    <th
+      className={cn('px-4 py-2.5 font-medium', right && 'text-right')}
+      aria-sort={sort ? (sort.dir === 'asc' ? 'ascending' : sort.dir === 'desc' ? 'descending' : 'none') : undefined}
+    >
+      {sort ? (
+        <button
+          type="button"
+          onClick={sort.onToggle}
+          className={cn(
+            'inline-flex items-center gap-1 rounded transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40',
+            sort.dir && 'text-foreground',
+          )}
+        >
+          {children}
+          <Icon className={cn('h-3 w-3', !sort.dir && 'opacity-40')} />
+        </button>
+      ) : (
+        children
+      )}
+    </th>
+  )
 }

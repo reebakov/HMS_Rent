@@ -7,7 +7,8 @@ import { SearchInput } from '@/components/ui/input'
 import { DataTable, Th } from '@/components/ui/table'
 import { TIER_ORDER, TIERS } from '@/lib/dictionaries'
 import {
-  countByGroup, countByTier, GROUPS, matches, NO_FILTERS, placeStats, type FleetFilters, type StatusGroup,
+  countByGroup, countByTier, GROUPS, matches, nextSort, NO_FILTERS, placeStats, sortMachines,
+  type FleetFilters, type FleetSort, type FleetSortKey, type StatusGroup,
 } from '@/lib/fleet'
 import { useFleet } from '@/lib/queries'
 import type { FleetMachine, Tier } from '@/lib/types'
@@ -65,7 +66,10 @@ function Dashboard({ machines }: { machines: FleetMachine[] }) {
   const byGroup = useMemo(() => countByGroup(machines.filter((m) => matches(m, filters, 'group'))), [machines, filters])
   const byTier = useMemo(() => countByTier(machines.filter((m) => matches(m, filters, 'tier'))), [machines, filters])
   const places = useMemo(() => placeStats(machines.filter((m) => matches(m, filters, 'place', 'group'))), [machines, filters])
-  const shown = useMemo(() => machines.filter((m) => matches(m, filters)), [machines, filters])
+  const [sort, setSort] = useState<FleetSort | null>(null)
+  const shown = useMemo(() => sortMachines(machines.filter((m) => matches(m, filters)), sort), [machines, filters, sort])
+  // заголовок столбца: при клике сортировка по нему, стрелка показывает текущее направление
+  const sortBy = (key: FleetSortKey) => ({ dir: sort?.key === key ? sort.dir : null, onToggle: () => setSort((s) => nextSort(s, key)) })
   const total = byGroup.busy + byGroup.free + byGroup.other
 
   return (
@@ -126,16 +130,16 @@ function Dashboard({ machines }: { machines: FleetMachine[] }) {
           className="min-w-[860px]"
           head={
             <>
-              <Th>Имя</Th>
-              <Th>ЦОД</Th>
-              <Th>Категория</Th>
-              <Th>Рейтинг</Th>
-              <Th>Процессор</Th>
-              <Th>ОЗУ</Th>
-              <Th>Диск</Th>
-              <Th>Видеокарта</Th>
-              <Th>ОС</Th>
-              <Th>Статус</Th>
+              <Th sort={sortBy('name')}>Имя</Th>
+              <Th sort={sortBy('location')}>ЦОД</Th>
+              <Th sort={sortBy('tier')}>Категория</Th>
+              <Th sort={sortBy('power')}>Рейтинг</Th>
+              <Th sort={sortBy('cpu')}>Процессор</Th>
+              <Th sort={sortBy('ram')}>ОЗУ</Th>
+              <Th sort={sortBy('storage')}>Диск</Th>
+              <Th sort={sortBy('gpu')}>Видеокарта</Th>
+              <Th sort={sortBy('os')}>ОС</Th>
+              <Th sort={sortBy('status')}>Статус</Th>
             </>
           }
         >
@@ -146,7 +150,7 @@ function Dashboard({ machines }: { machines: FleetMachine[] }) {
               <td className="px-4 py-2.5">{TIERS[m.tier].short}</td>
               <td className="px-4 py-2.5 tabular">{m.power_score ?? '—'}</td>
               <td className="px-4 py-2.5">{`${m.cpu ?? '—'}${m.cpu_cores ? ` · ${m.cpu_cores} ядер` : ''}`}</td>
-              <td className="px-4 py-2.5 tabular">{m.ram_gb ? `${m.ram_gb} ГБ` : '—'}</td>
+              <td className="whitespace-nowrap px-4 py-2.5 tabular">{m.ram_gb ? `${m.ram_gb} ГБ` : '—'}</td>
               <td className="px-4 py-2.5">{m.storage ?? '—'}</td>
               <td className="px-4 py-2.5">{m.gpu || '—'}</td>
               <td className="px-4 py-2.5">{m.os ?? '—'}</td>

@@ -752,6 +752,7 @@ export interface FleetMachine {
   cpu_cores: number | null
   ram_gb: number | null
   storage: string | null
+  storage_gb: number | null
   gpu: string | null
   os: string | null
   location: string
