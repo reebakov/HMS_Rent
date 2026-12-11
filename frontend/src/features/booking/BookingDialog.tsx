@@ -163,7 +163,7 @@ export function BookingDialog({ computers, onClose, onBooked }: { computers: Com
             <div className="rounded-xl border bg-muted/40 p-4">
               <div className="mb-3 flex items-center gap-2">
                 <span className="font-semibold">{computers[0].name}</span>
-                <TierBadge tier={computers[0].tier} />
+                <TierBadge tier={computers[0].tier} score={computers[0].power_score} />
                 {computers[0].location && <span className="ml-auto text-xs text-muted-foreground">{computers[0].location}</span>}
               </div>
               <SpecGrid computer={computers[0]} className="xl:grid-cols-2" />

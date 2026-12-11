@@ -62,6 +62,7 @@ export const makeComputer = (over: Partial<Computer> = {}): Computer => ({
   insight_key: 'INS-10',
   is_virtual: false,
   tier: 'medium',
+  power_score: 38,
   cpu: 'Intel Core i5',
   cpu_cores: 6,
   ram_gb: 16,

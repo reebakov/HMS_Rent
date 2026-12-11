@@ -49,6 +49,19 @@ export function InsightAttributes({ attributes }: { attributes: Record<string, s
   )
 }
 
+/** Рейтинг мощности ПК (0–100); у ВМ и ПК с неопознанным железом его нет */
+export function PowerScore({ score }: { score: number | null }) {
+  if (score == null) return null
+  return (
+    <span
+      className="tabular shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground"
+      title="Рейтинг мощности: от 0 до 100 по процессору, ОЗУ, видеокарте и диску"
+    >
+      {score}
+    </span>
+  )
+}
+
 export function Location({ value }: { value: string | null }) {
   if (!value) return null
   return (

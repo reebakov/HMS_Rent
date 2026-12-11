@@ -12,7 +12,7 @@ vi.mock('@/lib/api', async (orig) => ({
 }))
 
 const pc = (over: Partial<FleetMachine>): FleetMachine => ({
-  id: 1, name: 'A1', tier: 'powerful', cpu: 'Intel Core i9', cpu_cores: 16, ram_gb: 64, storage: 'SSD 1 ТБ',
+  id: 1, name: 'A1', tier: 'powerful', power_score: 72, cpu: 'Intel Core i9', cpu_cores: 16, ram_gb: 64, storage: 'SSD 1 ТБ',
   gpu: 'RTX 4090', os: 'Windows 11', location: 'Godzen', status: 'booked', ...over,
 })
 
@@ -39,6 +39,8 @@ describe('FleetPage', () => {
     expect(within(row).getByText('Intel Core i9 · 16 ядер')).toBeInTheDocument()
     expect(within(row).getByText('64 ГБ')).toBeInTheDocument()
     expect(within(row).getByText('RTX 4090')).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'Рейтинг' })).toBeInTheDocument()
+    expect(within(row).getByText('72')).toBeInTheDocument()
     const status = within(screen.getByRole('group', { name: 'Статус' }))
     expect(status.getByRole('button', { name: 'Все 4' })).toBeInTheDocument()
     expect(status.getByRole('button', { name: 'Заняты 2' })).toBeInTheDocument()

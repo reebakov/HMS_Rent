@@ -105,10 +105,10 @@ describe('CatalogPage', () => {
   })
 
   it('фильтры читаются из адресной строки (gpu=1 из старых ссылок — дискретная)', async () => {
-    renderWithProviders(<CatalogPage />, { route: '/?tier=powerful&q=rtx&min_ram=32&gpu=1&sort=ram_desc' })
+    renderWithProviders(<CatalogPage />, { route: '/?tier=powerful&q=rtx&min_ram=32&gpu=1&sort=power_desc' })
     await screen.findByText('PC-001')
     expect(lastComputerQuery()).toEqual({
-      tier: 'powerful', q: 'rtx', min_ram: 32, gpu: 'discrete', sort: 'ram_desc',
+      tier: 'powerful', q: 'rtx', min_ram: 32, gpu: 'discrete', sort: 'power_desc',
     })
     expect(screen.getByPlaceholderText(/Имя, процессор/)).toHaveValue('rtx')
   })
@@ -155,7 +155,7 @@ describe('CatalogPage', () => {
     await waitFor(() => expect(lastComputerQuery()).toMatchObject({ min_ram: 32 }))
 
     await user.selectOptions(screen.getByDisplayValue('По имени'), 'Сначала мощнее')
-    await waitFor(() => expect(lastComputerQuery()).toMatchObject({ min_ram: 32, sort: 'ram_desc' }))
+    await waitFor(() => expect(lastComputerQuery()).toMatchObject({ min_ram: 32, sort: 'power_desc' }))
 
     await user.selectOptions(screen.getByDisplayValue('ОЗУ от 32 ГБ'), 'Любая ОЗУ')
     await waitFor(() => expect(lastComputerQuery()?.min_ram).toBeUndefined())

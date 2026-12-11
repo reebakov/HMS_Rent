@@ -59,6 +59,13 @@ describe('ComputerList', () => {
     expect(onOpen).toHaveBeenCalledWith(1)
   })
 
+  it.each([['карточки', false], ['компактный режим', true]])('%s: рейтинг мощности виден, у ПК без рейтинга его нет', (_, compact) => {
+    const data = [makeComputer({ id: 1, name: 'PC-001', power_score: 62 }), makeComputer({ id: 2, name: 'VM-002', power_score: null })]
+    render(<ComputerList query={stubQuery({ data })} compact={compact} onOpen={noop} onBook={noop} onReset={noop} />)
+    expect(screen.getByTitle(/Рейтинг мощности/)).toHaveTextContent('62')
+    expect(screen.getAllByTitle(/Рейтинг мощности/)).toHaveLength(1)
+  })
+
   it('компактный режим: краткая строка «процессор · ОЗУ · видеокарта»', async () => {
     const onBook = vi.fn()
     render(<ComputerList query={stubQuery({ data: computers })} compact onOpen={noop} onBook={onBook} onReset={noop} />)

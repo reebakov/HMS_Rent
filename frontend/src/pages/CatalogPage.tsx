@@ -19,7 +19,7 @@ import type { Computer, Tier } from '@/lib/types'
 import { plural } from '@/lib/utils'
 
 const RAM_OPTIONS = [0, 8, 16, 32, 64]
-const SORTS: NonNullable<ComputerFilters['sort']>[] = ['name', 'ram_desc', 'ram_asc']
+const SORTS: NonNullable<ComputerFilters['sort']>[] = ['name', 'power_desc', 'power_asc']
 const GPU_KINDS: NonNullable<ComputerFilters['gpu']>[] = ['discrete', 'integrated']
 
 /** Значение из адресной строки, если оно допустимо, иначе значение по умолчанию */
@@ -120,8 +120,8 @@ export function CatalogPage() {
           </Select>
           <Select className="w-44" aria-label="Сортировка" value={filters.sort} onChange={(e) => update({ sort: e.target.value })}>
             <option value="name">По имени</option>
-            <option value="ram_desc">Сначала мощнее</option>
-            <option value="ram_asc">Сначала проще</option>
+            <option value="power_desc">Сначала мощнее</option>
+            <option value="power_asc">Сначала проще</option>
           </Select>
           {tier !== 'vm' && (
             <Select className="w-44" aria-label="Видеокарта" value={filters.gpu ?? ''} onChange={(e) => update({ gpu: e.target.value || undefined })}>

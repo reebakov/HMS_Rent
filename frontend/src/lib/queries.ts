@@ -14,7 +14,7 @@ export interface ComputerFilters {
   q?: string
   min_ram?: number
   gpu?: 'discrete' | 'integrated' // дискретная или встроенная видеокарта (нет карты — встроенная)
-  sort?: 'name' | 'ram_desc' | 'ram_asc'
+  sort?: 'name' | 'power_desc' | 'power_asc'
 }
 
 export const useAuthConfig = () => useQuery({ queryKey: ['auth-config'], queryFn: () => api.get<AuthConfig>('/auth/config') })

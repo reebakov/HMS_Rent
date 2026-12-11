@@ -302,7 +302,7 @@ export function InventoryPage() {
                           )}
                         </td>
                         <td className="px-3 py-3">
-                          <TierBadge tier={c.tier} />
+                          <TierBadge tier={c.tier} score={c.power_score} />
                         </td>
                         <td className="max-w-[260px] px-3 py-3">
                           <p className="truncate">{c.cpu ?? '—'}</p>

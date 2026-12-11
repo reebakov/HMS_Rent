@@ -3,7 +3,7 @@ import { countByGroup, countByTier, matches, NO_FILTERS, placeStats, statusGroup
 import type { FleetMachine } from './types'
 
 const m = (over: Partial<FleetMachine>): FleetMachine => ({
-  id: 1, name: 'A1', tier: 'medium', cpu: 'Intel Core i5', cpu_cores: 8, ram_gb: 16, storage: 'SSD 512 ГБ', gpu: null,
+  id: 1, name: 'A1', tier: 'medium', power_score: 38, cpu: 'Intel Core i5', cpu_cores: 8, ram_gb: 16, storage: 'SSD 512 ГБ', gpu: null,
   os: 'Windows 11', location: 'Godzen', status: 'available', ...over,
 })
 
