@@ -179,12 +179,12 @@ async def test_summary_counts_per_tier(client, fleet, api):
     assert r.status_code == 200
     got = {x["tier"]: x for x in r.json()}
     assert list(got) == [t.value for t in Tier]  # все категории присутствуют всегда
-    # powerful: A10 свободен, A2 в резерве -> available=1, total=2; min/max ОЗУ только по свободным
-    assert got["powerful"] == {"tier": "powerful", "available": 1, "total": 2, "min_ram_gb": 64, "max_ram_gb": 64}
+    # powerful: A10 свободен, A2 в резерве -> available=1, total=2; min/max рейтинга только по свободным
+    assert got["powerful"] == {"tier": "powerful", "available": 1, "total": 2, "min_score": 90, "max_score": 90}
     # medium: A9 (Z-noram, Z-nocpu, Z-nostorage, Z-empty без описанного железа не считаются)
-    assert got["medium"]["available"] == 1 and got["medium"]["total"] == 1 and got["medium"]["min_ram_gb"] == 16
+    assert got["medium"]["available"] == 1 and got["medium"]["total"] == 1 and got["medium"]["min_score"] == 38
     assert (got["weak"]["available"], got["weak"]["total"]) == (0, 1)  # A150 занят; tiny отсечён порогом ОЗУ
-    assert got["weak"]["min_ram_gb"] is None
+    assert got["weak"]["min_score"] is None
     assert (got["vm"]["available"], got["vm"]["total"]) == (1, 1)
 
 

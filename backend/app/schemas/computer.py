@@ -39,5 +39,5 @@ class TierSummary(BaseModel):
     tier: str
     available: int
     total: int
-    min_ram_gb: int | None
-    max_ram_gb: int | None
+    min_score: int | None  # диапазон рейтинга свободных ПК категории; у ВМ его нет
+    max_score: int | None

@@ -1,5 +1,6 @@
-import { HardDrive, MemoryStick, Monitor, Cpu, MapPin, type LucideIcon } from 'lucide-react'
-import type { Computer } from '@/lib/types'
+import { Gauge, HardDrive, MemoryStick, Monitor, Cpu, MapPin, type LucideIcon } from 'lucide-react'
+import { TIERS } from '@/lib/dictionaries'
+import type { Computer, Tier } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
 /** Компактная строка характеристик: процессор, память, диск, видеокарта */
@@ -49,14 +50,15 @@ export function InsightAttributes({ attributes }: { attributes: Record<string, s
   )
 }
 
-/** Рейтинг мощности ПК (0–100); у ВМ и ПК с неопознанным железом его нет */
-export function PowerScore({ score }: { score: number | null }) {
+/** Рейтинг мощности ПК (0–100) цветом его категории; у ВМ и ПК с неопознанным железом его нет */
+export function PowerScore({ score, tier }: { score: number | null; tier: Tier }) {
   if (score == null) return null
   return (
     <span
-      className="tabular shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground"
+      className={cn('inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-sm font-semibold tabular', TIERS[tier].accent)}
       title="Рейтинг мощности: от 0 до 100 по процессору, ОЗУ, видеокарте и диску"
     >
+      <Gauge className="h-3.5 w-3.5" />
       {score}
     </span>
   )

@@ -76,8 +76,8 @@ export interface TierSummary {
   tier: Tier
   available: number
   total: number
-  min_ram_gb: number | null
-  max_ram_gb: number | null
+  min_score: number | null // диапазон рейтинга свободных ПК категории
+  max_score: number | null
 }
 
 export interface Department {
