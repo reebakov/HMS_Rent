@@ -13,6 +13,7 @@ class ComputerOut(ORMModel):
     insight_key: str | None
     is_virtual: bool
     tier: str
+    power_score: int | None  # рейтинг мощности 0–100; нет у ВМ и у ПК с неопознанным железом
     cpu: str | None
     cpu_cores: int | None
     ram_gb: int | None

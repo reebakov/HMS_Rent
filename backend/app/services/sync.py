@@ -28,6 +28,7 @@ from app.models import (
 from app.services import runtime
 from app.services.events import add_event
 from app.services.pools import portal_status
+from app.services.rating import power_score
 from app.services.tiering import classify
 
 log = logging.getLogger(__name__)
@@ -144,9 +145,11 @@ async def run_sync(session: AsyncSession) -> SyncRun | None:
             comp.insight_key = obj.key
             comp.insight_object_type = obj.object_type
             comp.insight_object_type_id = obj.object_type_id
-            comp.tier = comp.tier_override or data.tier or classify(
-                is_virtual=data.is_virtual, ram_gb=data.ram_gb, gpu=data.gpu
+            comp.power_score = power_score(
+                is_virtual=data.is_virtual, cpu=data.cpu, ram_gb=data.ram_gb, gpu=data.gpu,
+                storage=data.storage, storage_gb=data.storage_gb,
             )
+            comp.tier = comp.tier_override or data.tier or classify(is_virtual=data.is_virtual, score=comp.power_score)
             # ПК на очистке (портал ждёт подтверждения исполнителя) и изменения, не доехавшие до Insight: его статус и
             # поля аренды устарели, портал их не трогает
             ours = comp.writeback_pending or comp.status == ComputerStatus.cleaning

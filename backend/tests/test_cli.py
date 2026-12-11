@@ -173,6 +173,27 @@ async def test_push_pools_marks_only_pooled_active_computers(session, make_pool,
     assert "поставлено ПК: 1" in capsys.readouterr().out
 
 
+# ---------- hardware-check ----------
+
+async def test_hardware_check_lists_models_without_score(make_computer, capsys):
+    await make_computer("A1", cpu="Intel Core i5-12400", gpu="NVIDIA GeForce GTX 1650", power_score=55)
+    await make_computer("A2", cpu="Intel Core i9-14900K", gpu="NVIDIA GeForce GTX 1650")
+    await make_computer("A3", cpu="Intel Core i9-14900K", gpu="GPU X")
+    await make_computer("A4", cpu="Intel Core i9-99999", is_archived=True)
+    await make_computer("V1", cpu="vCPU x4", is_virtual=True)
+    await cli.hardware_check()
+    out = capsys.readouterr().out
+    assert "ПК без ВМ: 3, с рейтингом: 1" in out
+    assert "2  Intel Core i9-14900K" in out and "1  GPU X" in out
+    assert "i9-99999" not in out and "vCPU" not in out and "i5-12400" not in out
+
+
+async def test_hardware_check_all_known(make_computer, capsys):
+    await make_computer("A1", cpu="Intel Core i5-12400", gpu="NVIDIA GeForce GTX 1650", power_score=55)
+    await cli.hardware_check()
+    assert capsys.readouterr().out.count("без балла: нет") == 2
+
+
 # ---------- insight-check ----------
 
 @pytest.fixture
@@ -259,6 +280,7 @@ def run_main(monkeypatch):
     (["enable", "boss"], "set_active", {"username": "boss", "active": True}),
     (["users"], "list_users", {}),
     (["push-pools"], "push_pools", {}),
+    (["hardware-check"], "hardware_check", {}),
     (["insight-check"], "insight_check", {"sample": 5, "query": None, "breakdown": None}),
     (["insight-check", "--sample", "2", "--query", "q", "--breakdown", "Type"], "insight_check",
      {"sample": 2, "query": "q", "breakdown": "Type"}),

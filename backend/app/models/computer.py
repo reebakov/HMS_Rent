@@ -49,6 +49,7 @@ class Computer(Base, TimestampMixin):
     # tier — итоговая категория (с учётом ручной правки); tier_override — ручная категория от админа
     tier: Mapped[str] = mapped_column(String(16), index=True, default=Tier.medium.value)
     tier_override: Mapped[str | None] = mapped_column(String(16))
+    power_score: Mapped[int | None]  # рейтинг мощности 0–100 по железу (services/rating.py); пересчитывается при синхронизации
     status: Mapped[str] = mapped_column(String(16), index=True, default=ComputerStatus.available.value)
     department_id: Mapped[int | None] = mapped_column(ForeignKey("departments.id"))
     pool_id: Mapped[int | None] = mapped_column(ForeignKey("pools.id"), index=True)  # None — не выдаётся

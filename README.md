@@ -82,7 +82,7 @@ hms-rent/
 │   ├── app/
 │   │   ├── main.py           # FastAPI-приложение
 │   │   ├── worker.py         # фоновый процесс: синхронизация, запись в Insight, очередь ВМ, заявки, просрочки
-│   │   ├── cli.py            # create-admin, set-password, users, disable, enable, insight-check, sd-check, push-pools
+│   │   ├── cli.py            # create-admin, set-password, users, disable, enable, insight-check, hardware-check, sd-check, push-pools
 │   │   ├── core/             # настройки, сессии (JWT в httpOnly-cookie), ошибки
 │   │   ├── db/               # подключение к БД, базовые классы моделей
 │   │   ├── models/           # таблицы: computers, bookings, asset_events, departments, pools, users,
@@ -96,7 +96,7 @@ hms-rent/
 │   │       ├── auth/         # вход: Bouncer (OIDC), dev
 │   │       ├── servicedesk.py  # клиент Jira Service Desk
 │   │       └── notify.py     # уведомления в Mattermost (канал исполнителей)
-│   ├── config/               # admins.txt, executors.txt, маппинг Insight, календарь, маппинг демо-данных
+│   ├── config/               # admins.txt, executors.txt, маппинг Insight, баллы железа для рейтинга, календарь, маппинг демо-данных
 │   ├── seed/mock_computers.json      # демо-данные
 │   └── alembic/              # миграции БД
 └── frontend/                 # React 18 · TypeScript · Vite · Tailwind · TanStack Query
@@ -142,7 +142,7 @@ sudo ./scripts/deploy.sh --redeploy # перезапустить текущий 
 backend при старте. Откат на конкретный коммит: `sudo ./scripts/deploy.sh --force-ref --ref <sha>`.
 
 Настройки, которые читаются с диска сервера без пересборки: `backend/config/admins.txt`, `backend/config/executors.txt`, маппинг Insight
-(`backend/config/*.yaml`) и производственный календарь `backend/config/work_calendar.yaml`. Всё остальное в образе.
+и баллы железа для рейтинга (`backend/config/*.yaml`; после правки `hardware_scores.yaml` перезапустите worker) и производственный календарь `backend/config/work_calendar.yaml`. Всё остальное в образе.
 
 Первый раз (один раз на сервере): образы публикуются в приватный пакет GHCR — сделайте пакеты публичными
 (GitHub → профиль → Packages → `hms-rent-backend` / `hms-rent-frontend` → Package settings → Change visibility → Public;

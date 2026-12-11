@@ -12,7 +12,7 @@ from app.models import Computer, ComputerStatus, Tier, User
 from app.schemas.computer import ComputerDetail, TierSummary
 from app.services.pools import pool_visible, visible_pool_ids
 
-Sort = Literal["name", "ram_desc", "ram_asc"]
+Sort = Literal["name", "power_desc", "power_asc"]
 GpuKind = Literal["discrete", "integrated"]
 
 AVAILABLE = Computer.status == ComputerStatus.available
@@ -91,7 +91,9 @@ async def list_computers(
     if sort == "name":
         computers.sort(key=lambda c: natural_key(c.name))
     else:
-        computers.sort(key=lambda c: (c.ram_gb or 0, natural_key(c.name)), reverse=sort == "ram_desc")
+        # без рейтинга (ВМ, неопознанное железо) — в конце при «мощнее» и в начале при «проще»
+        computers.sort(key=lambda c: (c.power_score if c.power_score is not None else -1, natural_key(c.name)),
+                       reverse=sort == "power_desc")
     return computers
 
 

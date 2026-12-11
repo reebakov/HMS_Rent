@@ -82,12 +82,16 @@ class Settings(BaseSettings):
     vcenter_datastore: str = ""  # пусто — тот же datastore, что у шаблона
     vcenter_customization_spec: str = ""  # спецификация гостевой настройки (sysprep); пусто — без неё
 
-    # --- Категории мощности (если в Insight нет своего поля) ---
+    # --- Рейтинг мощности ПК (0–100) и категории по нему, если в Insight нет своего поля «Категория» ---
     tier_weak_min_ram_gb: int = 8  # слабее — в каталог не попадает (слабые = от 8 ГБ до границы «средних»)
-    tier_medium_min_ram_gb: int = 15  # «15GB» в Insight — это 16 ГБ минус память под встройку
-    tier_powerful_min_ram_gb: int = 32
-    tier_medium_gpu: str = "1050,1060,1650,RX 5"
-    tier_powerful_gpu: str = "RTX,1660,1070,1080,RX 6,RX 7,A4000,A5000"
+    tier_medium_min_score: int = 25  # рейтинг от этого значения — «средний»
+    tier_powerful_min_score: int = 40  # рейтинг от этого значения — «мощный»
+    power_weight_cpu: int = 40  # веса частей рейтинга (в сумме не обязаны давать 100 — берётся доля)
+    power_weight_ram: int = 25
+    power_weight_gpu: int = 25
+    power_weight_disk: int = 10
+    power_ref_cpu: int = 30000  # балл PassMark CPU Mark, которому соответствует 100% части «процессор»
+    power_ref_gpu: int = 20000  # балл PassMark G3D Mark для 100% части «видеокарта»
     integrated_gpu: str = "UHD,HD Graphics,Iris,Vega,Radeon Graphics,Radeon(TM) Graphics,Intel(R) Graphics"  # встроенные видеокарты (фильтр каталога)
 
     # --- Jira Service Desk: заявки «Сообщить о проблеме» и на возврат ПК (docs/SERVICE_DESK.md) ---
@@ -140,14 +144,6 @@ class Settings(BaseSettings):
     @property
     def cors_list(self) -> list[str]:
         return _split(self.cors_origins)
-
-    @property
-    def medium_gpu_patterns(self) -> list[str]:
-        return _split(self.tier_medium_gpu)
-
-    @property
-    def powerful_gpu_patterns(self) -> list[str]:
-        return _split(self.tier_powerful_gpu)
 
     @property
     def integrated_gpu_patterns(self) -> list[str]:

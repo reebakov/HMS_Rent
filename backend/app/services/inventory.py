@@ -259,14 +259,15 @@ def inventory_csv(rows: list[InventoryRow]) -> str:
     buf.write("\ufeff")
     w = csv.writer(buf, delimiter=";")
     w.writerow([
-        "ПК", "Ключ Insight", "Категория", "Процессор", "ОЗУ, ГБ", "Диск", "Видеокарта", "ОС", "Расположение",
+        "ПК", "Ключ Insight", "Категория", "Рейтинг", "Процессор", "ОЗУ, ГБ", "Диск", "Видеокарта", "ОС", "Расположение",
         "Серийный номер", "Статус портала", "Статус Insight", "Пул выдачи", "Команда-получатель", "Номер заказа",
         "Забронировал", "Ник", "С даты", "Срок использования", "Расхождения",
     ])
     for r in rows:
         b = r.booking
         w.writerow(_safe_cell(c) for c in [
-            r.name, r.insight_key or "", TIER_LABELS.get(r.tier, r.tier), r.cpu or "", r.ram_gb or "",
+            r.name, r.insight_key or "", TIER_LABELS.get(r.tier, r.tier), "" if r.power_score is None else r.power_score,
+            r.cpu or "", r.ram_gb or "",
             r.storage or "", r.gpu or "", r.os or "", r.location or "", r.serial_number or "",
             STATUS_LABELS.get(r.status, r.status), r.insight_status or "",
             r.pool.name if r.pool else "", r.department.name if r.department else "", r.order_number or "",

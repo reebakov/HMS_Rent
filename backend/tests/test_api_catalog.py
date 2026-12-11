@@ -96,8 +96,8 @@ async def test_attributes_hidden_from_employee_but_not_admin(client, login, make
 async def fleet(make_pool, make_computer, make_user, login):
     pool = await make_pool("Fleet")
     mk = lambda *a, **k: make_computer(*a, pool=pool, **k)  # noqa: E731
-    await mk("A9", ram_gb=16, tier="medium", cpu="Ryzen 5", location="Floor 1")
-    await mk("A10", ram_gb=64, tier="powerful", gpu="RTX 4090", hostname="beast-host")
+    await mk("A9", ram_gb=16, tier="medium", power_score=38, cpu="Ryzen 5", location="Floor 1")
+    await mk("A10", ram_gb=64, tier="powerful", power_score=90, gpu="RTX 4090", hostname="beast-host")
     await mk("A150", ram_gb=8, tier="weak", status=ComputerStatus.booked.value)
     await mk("A2", ram_gb=32, tier="powerful", status=ComputerStatus.maintenance.value)
     await mk("vm-1", ram_gb=2, tier="vm", is_virtual=True, cpu=None, storage=None)
@@ -113,6 +113,11 @@ async def test_default_list_only_available_natural_sorted_and_ram_floor(client, 
     # занятые/в резерве скрыты, «слабее 8 ГБ» и ПК без описанного железа скрыты, ВМ с 2 ГБ без процессора и диска видна;
     # видеокарта необязательна (у A9 её нет); A9 < A10 (натуральный порядок)
     assert await _names(client, api) == ["A9", "A10", "vm-1"]
+
+
+async def test_list_returns_power_score(client, fleet, api):
+    items = (await client.get(api("/computers"))).json()
+    assert {c["name"]: c["power_score"] for c in items} == {"A9": 38, "A10": 90, "vm-1": None}
 
 
 async def test_only_available_false_shows_booked_and_reserved(client, fleet, api):
@@ -133,8 +138,8 @@ async def test_only_available_false_shows_booked_and_reserved(client, fleet, api
     ({"q": "  a9  "}, ["A9"]),          # пробелы по краям обрезаются
     ({"q": "nothing-like-this"}, []),
     ({"q": "ram", "tier": "medium"}, []),  # Z-noram без железа в каталоге не показывается даже по поиску
-    ({"sort": "ram_desc"}, ["A10", "A9", "vm-1"]),
-    ({"sort": "ram_asc"}, ["vm-1", "A9", "A10"]),
+    ({"sort": "power_desc"}, ["A10", "A9", "vm-1"]),  # ВМ без рейтинга — в конце
+    ({"sort": "power_asc"}, ["vm-1", "A9", "A10"]),
 ])
 async def test_list_filters(client, fleet, api, params, expected):
     assert await _names(client, api, **params) == expected

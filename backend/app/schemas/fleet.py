@@ -7,6 +7,7 @@ class FleetMachine(ORMModel):
     id: int
     name: str
     tier: str
+    power_score: int | None
     cpu: str | None
     cpu_cores: int | None
     ram_gb: int | None
