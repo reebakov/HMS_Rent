@@ -176,9 +176,9 @@ export const useInventory = (filters: InventoryFilters) =>
     placeholderData: (prev) => prev,
   })
 
-/** Ссылка на CSV-выгрузку инвентаризации с текущими фильтрами пула и отдела */
-export const inventoryExportUrl = ({ department_id, pool_id }: InventoryFilters) =>
-  api.url('/admin/inventory/export', { department_id, pool_id })
+/** Ссылка на CSV-выгрузку: все текущие фильтры (без страницы), файл совпадает с таблицей на экране */
+export const inventoryExportUrl = ({ limit: _limit, offset: _offset, ...filters }: InventoryFilters) =>
+  api.url('/admin/inventory/export', filters)
 
 export const useComputerHistory = (id: number | null) =>
   useQuery({
