@@ -3,7 +3,7 @@ import pytest
 
 from app.core.config import settings
 from app.services import rating
-from app.services.rating import disk_part, lookup_mark, power_score, ram_part, unknown_models
+from app.services.rating import disk_part, lookup_cores, lookup_mark, power_score, ram_part, unknown_models
 
 PC = dict(is_virtual=False, cpu="Intel Core i5-12400", ram_gb=16, gpu="NVIDIA GeForce GTX 1650",
           storage="NVMe 512 GB", storage_gb=512)
@@ -106,3 +106,25 @@ def test_unknown_models_counts_pcs_per_model():
 def test_every_table_entry_is_a_positive_number():
     for kind, table in rating._tables().items():
         assert table and all(isinstance(v, int) and v > 0 for v in table.values()), kind
+
+
+@pytest.mark.parametrize("cpu,expected", [
+    ("Intel Core i5-10400", 6),
+    ("Intel Core i5-10400F", 6),
+    ("intel core i7 8700k", 6),  # регистр и разделители не важны
+    ("Intel Core i5-13400", 10),
+    ("Intel Xeon E5-2640 0", 6),
+    ("2x Xeon E5-2640", 12),  # два процессора
+    ("2 х Xeon E5-2640", 12),  # русская «х»
+    ("AMD Ryzen 7 2700 Eight-Core", 8),
+    ("Intel Core i9-14900K", None),
+    ("", None),
+    (None, None),
+])
+def test_lookup_cores(cpu, expected):
+    assert lookup_cores(cpu) == expected
+
+
+def test_every_cpu_has_cores_and_nothing_extra():
+    assert set(rating._cores()) == set(rating._tables()["cpu"])
+    assert all(v > 0 for v in rating._cores().values())

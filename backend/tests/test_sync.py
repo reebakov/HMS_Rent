@@ -417,6 +417,22 @@ async def test_sync_assigns_score_and_tier(session, monkeypatch, attrs, expected
     assert (c.power_score is not None) == (CPU in attrs and "Неизвестный" not in attrs[CPU])
 
 
+@pytest.mark.parametrize("cpu,expected", [
+    ("Intel Core i5-12400", 6), ("2x Xeon E5-2640", 12), ("Неизвестный процессор", None), (None, None),
+])
+async def test_sync_fills_cpu_cores_from_model(session, monkeypatch, cpu, expected):
+    use(monkeypatch, insight_obj(1, "A001", **({CPU: cpu} if cpu else {}), **{RAM: "16 GB"}))
+    await run_sync(session)
+    assert (await reload_computers(session))["A001"].cpu_cores == expected
+
+
+async def test_second_sync_does_not_report_computed_cores_as_change(session, monkeypatch):
+    use(monkeypatch, insight_obj(1, "A001", **{CPU: "Intel Core i5-12400", RAM: "16 GB"}))
+    await run_sync(session)
+    second = await run_sync(session)
+    assert second.updated == 0
+
+
 async def test_sync_virtual_object_is_vm_tier(session, monkeypatch):
     use(monkeypatch, insight_obj(1, "V001", otype="Виртуальная машина", **{RAM: "64 GB"}))
     await run_sync(session)

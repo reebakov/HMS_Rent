@@ -28,7 +28,7 @@ from app.models import (
 from app.services import runtime
 from app.services.events import add_event
 from app.services.pools import portal_status
-from app.services.rating import power_score
+from app.services.rating import lookup_cores, power_score
 from app.services.tiering import classify
 
 log = logging.getLogger(__name__)
@@ -117,6 +117,7 @@ async def run_sync(session: AsyncSession) -> SyncRun | None:
 
         for obj in objects:
             data = map_object(obj, mapping)
+            data.cpu_cores = data.cpu_cores or lookup_cores(data.cpu)  # Insight ядра не отдаёт — берём по модели процессора
             seen.add(obj.id)
             comp = by_insight_id.get(obj.id)
             is_new = comp is None

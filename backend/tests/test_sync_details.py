@@ -84,9 +84,10 @@ async def test_no_changes_gives_empty_lists(session, monkeypatch):
 # ---------- содержимое changes ----------
 
 @pytest.mark.parametrize("before,after,field,old,new", [
-    ({CPU: "i5-7500"}, {CPU: "i7-9700"}, "Процессор", "i5-7500", "i7-9700"),
-    ({}, {CPU: "i5-7500"}, "Процессор", "—", "i5-7500"),  # пусто -> значение
-    ({CPU: "i5-7500"}, {}, "Процессор", "i5-7500", "—"),  # значение -> пусто
+    # модели вне таблицы ядер: иначе вместе с процессором меняются и вычисленные ядра (см. test_cpu_change_moves_computed_cores)
+    ({CPU: "CPU-A"}, {CPU: "CPU-B"}, "Процессор", "CPU-A", "CPU-B"),
+    ({}, {CPU: "CPU-A"}, "Процессор", "—", "CPU-A"),  # пусто -> значение
+    ({CPU: "CPU-A"}, {}, "Процессор", "CPU-A", "—"),  # значение -> пусто
     ({LOCATION: "Офис 1"}, {LOCATION: "Офис 2"}, "Расположение", "Офис 1", "Офис 2"),
     ({"Hostname": "pc-1"}, {"Hostname": "pc-2"}, "Hostname", "pc-1", "pc-2"),
     ({"Ядра": "4"}, {"Ядра": "8"}, "Ядра", "4", "8"),
@@ -95,6 +96,14 @@ async def test_field_change_uses_label_and_fmt(session, monkeypatch, before, aft
     await sync_with(session, monkeypatch, insight_obj(1, "A001", **before))
     run = await sync_with(session, monkeypatch, insight_obj(1, "A001", **after))
     assert changes_of(run, "A001") == [{"field": field, "old": old, "new": new}]
+
+
+async def test_cpu_change_moves_computed_cores(session, monkeypatch):
+    await sync_with(session, monkeypatch, insight_obj(1, "A001", **{CPU: "i5-7500"}))
+    run = await sync_with(session, monkeypatch, insight_obj(1, "A001", **{CPU: "i7-9700"}))
+    assert changes_of(run, "A001") == [
+        {"field": "Процессор", "old": "i5-7500", "new": "i7-9700"}, {"field": "Ядра", "old": "4", "new": "8"},
+    ]
 
 
 async def test_status_and_rename_changes(session, monkeypatch):
