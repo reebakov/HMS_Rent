@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { countByGroup, countByProfile, countByTier, matches, nextSort, NO_FILTERS, placeStats, sortMachines, statusGroup, type FleetSortKey } from './fleet'
+import { ALL_FLEET, countByGroup, countByProfile, countByTier, matches, metricStats, nextSort, NO_FILTERS, placeStats, sortMachines, statusGroup, type FleetSortKey } from './fleet'
 import type { FleetMachine } from './types'
 
 const m = (over: Partial<FleetMachine>): FleetMachine => ({
@@ -116,5 +116,32 @@ describe('nextSort', () => {
     expect(nextSort(asc, 'ram')).toEqual({ key: 'ram', dir: 'desc' })
     expect(nextSort({ key: 'ram', dir: 'desc' }, 'ram')).toBeNull()
     expect(nextSort({ key: 'ram', dir: 'desc' }, 'name')).toEqual({ key: 'name', dir: 'asc' })
+  })
+})
+
+describe('metricStats', () => {
+  const list = [
+    m({ id: 1, location: 'Godzen', ram_gb: 8, power_score: 10, cpu_cores: 4, storage_gb: 256 }),
+    m({ id: 2, location: 'Godzen', ram_gb: 16, power_score: 20, cpu_cores: 8, storage_gb: 512 }),
+    m({ id: 3, location: 'Godzen', ram_gb: 64, power_score: 90, cpu_cores: 16, storage_gb: 1024 }),
+    m({ id: 4, location: 'Sib', ram_gb: 32, power_score: 40, cpu_cores: 8, storage_gb: 512 }),
+    m({ id: 5, location: 'Sib', ram_gb: null, power_score: null, cpu_cores: null, storage_gb: null }),
+  ]
+
+  it('весь парк и ЦОДы: среднее, медиана, число ПК с данными; пустое значение не считается', () => {
+    expect(metricStats(list, 'ram')).toEqual([
+      { label: ALL_FLEET, count: 4, mean: 30, median: 24 }, // чётное число — полусумма средних
+      { label: 'Godzen', count: 3, mean: (8 + 16 + 64) / 3, median: 16 }, // среднее тянет вверх, медиана — нет
+      { label: 'Sib', count: 1, mean: 32, median: 32 },
+    ])
+  })
+
+  it.each([['power', 30], ['cores', 8], ['disk', 512]] as const)('%s: медиана всего парка', (key, expected) =>
+    expect(metricStats(list, key)[0].median).toBe(expected))
+
+  it('нет данных — пустой список; исходный массив не меняется', () => {
+    expect(metricStats([m({ power_score: null })], 'power')).toEqual([])
+    expect(metricStats([], 'ram')).toEqual([])
+    expect(list.map((x) => x.id)).toEqual([1, 2, 3, 4, 5])
   })
 })
