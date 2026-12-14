@@ -95,3 +95,10 @@ class UserRole(StrEnum):
     user = "user"
     executor = "executor"  # исполнитель HMS: готовит выданные ПК и вносит данные для подключения
     admin = "admin"
+
+
+class ProfileKind(StrEnum):
+    """Что описывает профиль требований к железу."""
+
+    room = "room"  # покер-рум
+    tech = "tech"  # технология

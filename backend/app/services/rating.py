@@ -23,9 +23,19 @@ def _norm(name: str) -> str:
 
 
 @lru_cache
-def _tables() -> dict[str, dict[str, int]]:
+def _raw() -> dict[str, dict[str, int]]:
     raw = yaml.safe_load(settings.path("config/hardware_scores.yaml").read_text(encoding="utf-8")) or {}
-    return {kind: {_norm(str(k)): int(v) for k, v in (raw.get(kind) or {}).items()} for kind in ("cpu", "gpu")}
+    return {kind: {str(k): int(v) for k, v in (raw.get(kind) or {}).items()} for kind in ("cpu", "gpu")}
+
+
+@lru_cache
+def _tables() -> dict[str, dict[str, int]]:
+    return {kind: {_norm(k): v for k, v in table.items()} for kind, table in _raw().items()}
+
+
+def known_models(kind: str) -> list[tuple[str, int]]:
+    """Модели из таблицы баллов как в YAML, от слабых к сильным: из них админ выбирает минимум для профиля."""
+    return sorted(_raw()[kind].items(), key=lambda item: (item[1], item[0]))
 
 
 def lookup_mark(kind: str, name: str | None) -> int | None:
@@ -44,7 +54,7 @@ def ram_part(ram_gb: int) -> float:
     return _clamp(math.log2(max(ram_gb, 1) / 4) / 4)
 
 
-def _disk_kind(storage: str | None) -> str:
+def disk_kind(storage: str | None) -> str:
     found = _DISK_TYPE.search(storage or "")
     kind = found.group().lower() if found else DEFAULT_DISK_TYPE
     return "nvme" if kind == "m.2" else kind
@@ -53,7 +63,7 @@ def _disk_kind(storage: str | None) -> str:
 def disk_part(storage: str | None, storage_gb: int | None) -> float:
     """60% — тип (NVMe лучше SSD, SSD лучше HDD), 40% — объём (логарифм: 128 ГБ — 0, 2 ТБ — 1)."""
     size = _clamp(math.log2(max(storage_gb or 1, 1) / 128) / 4)
-    return 0.6 * DISK_TYPE_FACTOR[_disk_kind(storage)] + 0.4 * size
+    return 0.6 * DISK_TYPE_FACTOR[disk_kind(storage)] + 0.4 * size
 
 
 def power_score(

@@ -10,6 +10,7 @@ from app.core.errors import NotFound
 from app.db.search import ilike_any
 from app.models import Computer, ComputerStatus, Tier, User
 from app.schemas.computer import ComputerDetail, TierSummary
+from app.services import profiles
 from app.services.pools import pool_visible, visible_pool_ids
 
 Sort = Literal["name", "power_desc", "power_asc"]
@@ -39,7 +40,17 @@ def _visible(user: User):
     return (Computer.is_archived.is_(False), Computer.pool_id.in_(visible_pool_ids(user)), HARDWARE_SHOWN)
 
 
-async def tier_summary(session: AsyncSession, user: User) -> list[TierSummary]:
+async def _suitable(session: AsyncSession, profile_id: int | None) -> tuple:
+    """Условие «подходит под рум/технологию» для запроса; без профиля — пустое. Неактивный профиль сотрудникам не виден."""
+    if profile_id is None:
+        return ()
+    profile = await profiles.get_profile(session, profile_id)
+    if not profile.is_active:
+        raise NotFound("Рум или технология не найдены")
+    return (Computer.id.in_(await profiles.fitting_ids(session, profile_id)),)
+
+
+async def tier_summary(session: AsyncSession, user: User, profile_id: int | None = None) -> list[TierSummary]:
     rows = await session.execute(
         select(
             Computer.tier,
@@ -48,7 +59,7 @@ async def tier_summary(session: AsyncSession, user: User) -> list[TierSummary]:
             func.min(Computer.power_score).filter(AVAILABLE),
             func.max(Computer.power_score).filter(AVAILABLE),
         )
-        .where(*_visible(user))
+        .where(*_visible(user), *await _suitable(session, profile_id))
         .group_by(Computer.tier)
     )
     data = {tier: (available, total, lo, hi) for tier, available, total, lo, hi in rows.all()}
@@ -73,10 +84,11 @@ async def list_computers(
     q: str | None = None,
     min_ram: int | None = None,
     gpu: GpuKind | None = None,
+    profile_id: int | None = None,
     only_available: bool = True,
     sort: Sort = "name",
 ) -> list[Computer]:
-    stmt = select(Computer).where(*_visible(user))
+    stmt = select(Computer).where(*_visible(user), *await _suitable(session, profile_id))
     if only_available:
         stmt = stmt.where(AVAILABLE)
     if tier:
@@ -105,4 +117,5 @@ async def get_computer(session: AsyncSession, user: User, computer_id: int) -> C
     if not user.is_admin:
         # «Все атрибуты Insight» — только для администраторов: обычному сотруднику не отдаём их и через API
         detail.attributes = {}
+    detail.fits = profiles.fits_by_computer(await profiles.active_profiles(session), [comp])[comp.id]
     return detail
