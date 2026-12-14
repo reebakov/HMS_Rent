@@ -45,6 +45,25 @@ def lookup_mark(kind: str, name: str | None) -> int | None:
     return _tables()[kind][max(keys, key=len)] if keys else None
 
 
+@lru_cache
+def _cores() -> dict[str, int]:
+    raw = yaml.safe_load(settings.path("config/hardware_scores.yaml").read_text(encoding="utf-8")) or {}
+    return {_norm(str(k)): int(v) for k, v in (raw.get("cores") or {}).items()}
+
+
+_SOCKETS = re.compile(r"^\s*(\d+)\s*[xх×]\s", re.I)  # «2x Xeon …» — два процессора в одном ПК
+
+
+def lookup_cores(cpu: str | None) -> int | None:
+    """Физические ядра по названию процессора из таблицы `cores` (Insight их не отдаёт); неизвестная модель — None."""
+    normalized = _norm(cpu or "")
+    keys = [k for k in _cores() if k in normalized]
+    if not keys:
+        return None
+    sockets = _SOCKETS.match(cpu or "")
+    return _cores()[max(keys, key=len)] * (int(sockets[1]) if sockets else 1)
+
+
 def _clamp(value: float) -> float:
     return max(0.0, min(1.0, value))
 
