@@ -168,17 +168,33 @@ describe('FleetPage', () => {
     await user.click(metric.getByRole('button', { name: 'ОЗУ' }))
     expect(screen.getByRole('region', { name: 'Рейтинг: медиана' })).toBeInTheDocument() // рейтинг остался
     const med = () => within(screen.getByRole('region', { name: 'ОЗУ: медиана' }))
-    expect(med().getByText('Весь парк').closest('li')).toHaveTextContent('48 ГБ') // 64, 16, 32, 64
+    expect(med().getByText('Весь парк').closest('li')).toHaveTextContent('48') // 64, 16, 32, 64
 
     await user.click(metric.getByRole('button', { name: 'Рейтинг' }))
     expect(screen.queryByRole('region', { name: 'Рейтинг: медиана' })).not.toBeInTheDocument()
     await user.click(metric.getByRole('button', { name: 'ОЗУ' })) // единственный показатель не снимается
     expect(metric.getByRole('button', { name: 'ОЗУ' })).toHaveAttribute('aria-pressed', 'true')
 
+    await user.click(within(screen.getByRole('group', { name: 'Категория' })).getByRole('button', { name: 'Слабый 1' }))
+    expect(med().getByText('Весь парк').closest('li')).toHaveTextContent('16') // остался A2
+    expect(med().queryByText('Sib')).not.toBeInTheDocument() // у Sib после фильтра ПК нет
+    await user.click(within(screen.getByRole('group', { name: 'ЦОД' })).getByRole('button', { name: /Godzen/ }))
+    expect(med().getByText('Godzen')).toBeInTheDocument() // ЦОД на графиках не сужается выбором ЦОДа
+  })
+
+  it('графики: показатели по статусам, а выбранный статус их не сужает', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<FleetPage />)
+    await user.click(within(await screen.findByRole('group', { name: 'Показатели' })).getByRole('button', { name: 'ОЗУ' }))
+    const med = () => within(screen.getByRole('region', { name: 'ОЗУ: медиана' }))
+    const row = (name: string) => med().getByText(name).closest('li')
+    expect(row('Заняты')).toHaveTextContent('48') // A1 64 и A3 32
+    expect(row('Свободны')).toHaveTextContent('16')
+    expect(row('Другие')).toHaveTextContent('64')
+
     await user.click(within(screen.getByRole('group', { name: 'Статус' })).getByRole('button', { name: 'Свободны 1' }))
-    expect(med().getByText('Весь парк').closest('li')).toHaveTextContent('16 ГБ')
-    await user.click(within(screen.getByRole('group', { name: 'ЦОД' })).getByRole('button', { name: /Sib/ }))
-    expect(med().getByText('Godzen')).toBeInTheDocument()
+    expect(row('Заняты')).toHaveTextContent('48')
+    expect(row('Весь парк')).toHaveTextContent('48')
   })
 
   it('графики: нет данных по показателю — об этом написано', async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ALL_FLEET, countByGroup, countByProfile, countByTier, matches, metricStats, nextSort, NO_FILTERS, placeStats, sortMachines, statusGroup, type FleetSortKey } from './fleet'
+import { ALL_FLEET, countByGroup, countByProfile, countByTier, matches, metricStats, niceScale, nextSort, NO_FILTERS, placeStats, sortMachines, statusGroup, type FleetSortKey } from './fleet'
 import type { FleetMachine } from './types'
 
 const m = (over: Partial<FleetMachine>): FleetMachine => ({
@@ -121,19 +121,21 @@ describe('nextSort', () => {
 
 describe('metricStats', () => {
   const list = [
-    m({ id: 1, location: 'Godzen', ram_gb: 8, power_score: 10, cpu_cores: 4, storage_gb: 256 }),
-    m({ id: 2, location: 'Godzen', ram_gb: 16, power_score: 20, cpu_cores: 8, storage_gb: 512 }),
-    m({ id: 3, location: 'Godzen', ram_gb: 64, power_score: 90, cpu_cores: 16, storage_gb: 1024 }),
-    m({ id: 4, location: 'Sib', ram_gb: 32, power_score: 40, cpu_cores: 8, storage_gb: 512 }),
-    m({ id: 5, location: 'Sib', ram_gb: null, power_score: null, cpu_cores: null, storage_gb: null }),
+    m({ id: 1, location: 'Godzen', status: 'available', ram_gb: 8, power_score: 10, cpu_cores: 4, storage_gb: 256 }),
+    m({ id: 2, location: 'Godzen', status: 'booked', ram_gb: 16, power_score: 20, cpu_cores: 8, storage_gb: 512 }),
+    m({ id: 3, location: 'Godzen', status: 'in_use', ram_gb: 64, power_score: 90, cpu_cores: 16, storage_gb: 1024 }),
+    m({ id: 4, location: 'Sib', status: 'booked', ram_gb: 32, power_score: 40, cpu_cores: 8, storage_gb: 512 }),
+    m({ id: 5, location: 'Sib', status: 'available', ram_gb: null, power_score: null, cpu_cores: null, storage_gb: null }),
   ]
 
-  it('весь парк и ЦОДы: среднее, медиана, число ПК с данными; пустое значение не считается', () => {
+  it('весь парк, ЦОДы и статусы: среднее, медиана, число ПК с данными; пустое значение не считается', () => {
     expect(metricStats(list, 'ram')).toEqual([
-      { label: ALL_FLEET, count: 4, mean: 30, median: 24 }, // чётное число — полусумма средних
-      { label: 'Godzen', count: 3, mean: (8 + 16 + 64) / 3, median: 16 }, // среднее тянет вверх, медиана — нет
-      { label: 'Sib', count: 1, mean: 32, median: 32 },
-    ])
+      { kind: 'all', label: ALL_FLEET, count: 4, mean: 30, median: 24 }, // чётное число — полусумма средних
+      { kind: 'place', label: 'Godzen', count: 3, mean: (8 + 16 + 64) / 3, median: 16 }, // среднее тянет вверх, медиана — нет
+      { kind: 'place', label: 'Sib', count: 1, mean: 32, median: 32 },
+      { kind: 'status', label: 'Заняты', count: 3, mean: (16 + 64 + 32) / 3, median: 32 },
+      { kind: 'status', label: 'Свободны', count: 1, mean: 8, median: 8 }, // у второго свободного ОЗУ неизвестно
+    ]) // «Других» нет — строки без данных не показываются
   })
 
   it.each([['power', 30], ['cores', 8], ['disk', 512]] as const)('%s: медиана всего парка', (key, expected) =>
@@ -143,5 +145,24 @@ describe('metricStats', () => {
     expect(metricStats([m({ power_score: null })], 'power')).toEqual([])
     expect(metricStats([], 'ram')).toEqual([])
     expect(list.map((x) => x.id)).toEqual([1, 2, 3, 4, 5])
+  })
+})
+
+describe('niceScale', () => {
+  it.each<[number, number, number[]]>([
+    [30.7, 40, [0, 10, 20, 30, 40]],
+    [37, 40, [0, 10, 20, 30, 40]],
+    [22.4, 30, [0, 10, 20, 30]],
+    [64, 80, [0, 20, 40, 60, 80]],
+    [8, 8, [0, 2, 4, 6, 8]],
+    [1024, 1500, [0, 500, 1000, 1500]],
+    [4, 4, [0, 1, 2, 3, 4]],
+    [9, 10, [0, 2.5, 5, 7.5, 10]],
+    [0.3, 0.3, [0, 0.1, 0.2, 0.3]],
+  ])('максимум %s → верх оси %s', (max, top, ticks) => expect(niceScale(max)).toEqual({ top, ticks }))
+
+  it('верх оси всегда не меньше максимума, нулевое значение не ломает шкалу', () => {
+    for (const max of [1, 7, 33, 99, 100, 101, 512, 1024, 2048]) expect(niceScale(max).top).toBeGreaterThanOrEqual(max)
+    expect(niceScale(0).ticks[0]).toBe(0)
   })
 })

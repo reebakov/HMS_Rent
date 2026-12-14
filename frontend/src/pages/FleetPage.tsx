@@ -30,7 +30,7 @@ function Dashboard({ machines }: { machines: FleetMachine[] }) {
   const byProfile = useMemo(() => countByProfile(machines.filter((m) => matches(m, filters, 'profile'))), [machines, filters])
   const profiles = useProfiles().data ?? []
   const places = useMemo(() => placeStats(machines.filter((m) => matches(m, filters, 'place', 'group'))), [machines, filters])
-  const charted = useMemo(() => machines.filter((m) => matches(m, filters, 'place')), [machines, filters]) // ЦОДы на графиках остаются все
+  const charted = useMemo(() => machines.filter((m) => matches(m, filters, 'place', 'group')), [machines, filters]) // ЦОДы и статусы на графиках остаются все
   const [sort, setSort] = useState<FleetSort | null>(null)
   const shown = useMemo(() => sortMachines(machines.filter((m) => matches(m, filters)), sort), [machines, filters, sort])
   // заголовок столбца: при клике сортировка по нему, стрелка показывает текущее направление

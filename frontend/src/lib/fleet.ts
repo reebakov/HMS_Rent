@@ -134,8 +134,11 @@ export const METRICS: Record<MetricKey, { label: string; unit: string; value: (m
   disk: { label: 'Диск', unit: 'ГБ', value: (m) => m.storage_gb },
 }
 
+export type MetricRowKind = 'all' | 'place' | 'status'
+
 export interface MetricStat {
-  label: string // ЦОД или «Весь парк»
+  kind: MetricRowKind
+  label: string // «Весь парк», ЦОД или статус
   count: number // у скольких ПК показатель известен
   mean: number
   median: number
@@ -148,21 +151,42 @@ function median(sorted: number[]): number {
   return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2
 }
 
-function stat(label: string, values: number[]): MetricStat | null {
+function stat(kind: MetricRowKind, label: string, values: number[]): MetricStat | null {
   if (!values.length) return null
   const sorted = [...values].sort((a, b) => a - b)
-  return { label, count: values.length, mean: values.reduce((n, v) => n + v, 0) / values.length, median: median(sorted) }
+  return { kind, label, count: values.length, mean: values.reduce((n, v) => n + v, 0) / values.length, median: median(sorted) }
 }
 
-/** Среднее и медиана показателя: сначала весь парк, затем каждый ЦОД (порядок появления); без данных строки нет */
+/** Среднее и медиана показателя: весь парк, затем ЦОДы (порядок появления), затем статусы; строки без данных нет */
 export function metricStats(machines: FleetMachine[], key: MetricKey): MetricStat[] {
   const byPlace = new Map<string, number[]>()
+  const byGroup: Record<StatusGroup, number[]> = { busy: [], free: [], other: [] }
   const all: number[] = []
   for (const m of machines) {
     const v = METRICS[key].value(m)
     if (v === null) continue
     all.push(v)
     byPlace.set(m.location, [...(byPlace.get(m.location) ?? []), v])
+    byGroup[statusGroup(m.status)].push(v)
   }
-  return [stat(ALL_FLEET, all), ...[...byPlace].map(([place, values]) => stat(place, values))].filter((s): s is MetricStat => s !== null)
+  return [
+    stat('all', ALL_FLEET, all),
+    ...[...byPlace].map(([place, values]) => stat('place', place, values)),
+    ...(Object.keys(GROUPS) as StatusGroup[]).map((g) => stat('status', GROUPS[g].label, byGroup[g])),
+  ].filter((s): s is MetricStat => s !== null)
+}
+
+export interface Scale {
+  top: number // верхняя граница оси
+  ticks: number[] // от 0 до top с равным шагом
+}
+
+/** Ось от нуля с «круглым» шагом (1, 2, 2,5, 5 × 10ⁿ), около четырёх делений; top ≥ max */
+export function niceScale(max: number): Scale {
+  const raw = Math.max(max, 1e-9) / 4
+  const pow = 10 ** Math.floor(Math.log10(raw))
+  const step = ([1, 2, 2.5, 5, 10].find((f) => f * pow >= raw) ?? 10) * pow
+  const count = Math.ceil(max / step - 1e-9)
+  const ticks = Array.from({ length: count + 1 }, (_, i) => +(i * step).toFixed(6)) // без хвостов вроде 0.30000000000000004
+  return { top: ticks[count], ticks }
 }
