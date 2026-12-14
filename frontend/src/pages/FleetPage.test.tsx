@@ -182,12 +182,13 @@ describe('FleetPage', () => {
     expect(med().getByText('Godzen')).toBeInTheDocument() // ЦОД на графиках не сужается выбором ЦОДа
   })
 
-  it('графики: показатели по статусам, а выбранный статус их не сужает', async () => {
+  it('графики: статусы — отдельные графики, а выбранный статус их не сужает', async () => {
     const user = userEvent.setup()
     renderWithProviders(<FleetPage />)
     await user.click(within(await screen.findByRole('group', { name: 'Показатели' })).getByRole('button', { name: 'ОЗУ' }))
-    const med = () => within(screen.getByRole('region', { name: 'ОЗУ: медиана' }))
+    const med = () => within(screen.getByRole('region', { name: 'ОЗУ: медиана по статусам' }))
     const row = (name: string) => med().getByText(name).closest('li')
+    expect(within(screen.getByRole('region', { name: 'ОЗУ: медиана' })).queryByText('Заняты')).not.toBeInTheDocument() // в графике по ЦОДам статусов нет
     expect(row('Заняты')).toHaveTextContent('48') // A1 64 и A3 32
     expect(row('Свободны')).toHaveTextContent('16')
     expect(row('Другие')).toHaveTextContent('64')
