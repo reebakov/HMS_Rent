@@ -9,17 +9,13 @@ const METRIC_KEYS = Object.keys(METRICS) as MetricKey[]
 
 const fmt = (v: number) => new Intl.NumberFormat('ru-RU', { maximumFractionDigits: v < 100 ? 1 : 0 }).format(v)
 
-const KINDS: Record<MetricRowKind, { label: string; color: string }> = {
-  all: { label: 'Весь парк', color: 'bg-primary' },
-  place: { label: 'ЦОД', color: 'bg-primary/50' },
-  status: { label: 'Статус', color: 'bg-foreground/35' },
-}
+const COLORS: Record<MetricRowKind, string> = { all: 'bg-primary', place: 'bg-primary/50', status: 'bg-foreground/35' }
 
 /** Столбчатый график: ось значений с сеткой, по столбцу на строку (весь парк, ЦОДы, статусы), значение над столбцом */
 function ColumnChart({ title, label, stats, pick, scale }: { title: string; label: string; stats: MetricStat[]; pick: (s: MetricStat) => number; scale: Scale }) {
   return (
     <section aria-label={label} className="min-w-0">
-      <h5 className="mb-3 text-[13px] font-medium">{title}</h5>
+      <h6 className="mb-3 text-[13px] font-medium">{title}</h6>
       <div className="flex">
         <div className="relative h-44 w-11 shrink-0" aria-hidden>
           {scale.ticks.map((t) => (
@@ -38,7 +34,7 @@ function ColumnChart({ title, label, stats, pick, scale }: { title: string; labe
             {stats.map((s) => (
               <li key={`${s.kind}:${s.label}`} className="min-w-0 flex-1" title={`${s.label}: ПК с данными — ${s.count}`}>
                 <div className="relative mx-auto h-44 w-full max-w-12">
-                  <div className={cn('absolute inset-x-0 bottom-0 rounded-t', KINDS[s.kind].color)} style={{ height: `${(pick(s) / scale.top) * 100}%` }} />
+                  <div className={cn('absolute inset-x-0 bottom-0 rounded-t', COLORS[s.kind])} style={{ height: `${(pick(s) / scale.top) * 100}%` }} />
                   <span className="tabular absolute inset-x-0 text-center text-xs" style={{ bottom: `calc(${(pick(s) / scale.top) * 100}% + 2px)` }}>
                     {fmt(pick(s))}
                   </span>
@@ -53,20 +49,20 @@ function ColumnChart({ title, label, stats, pick, scale }: { title: string; labe
   )
 }
 
-function Legend({ kinds }: { kinds: MetricRowKind[] }) {
+/** Пара графиков «среднее» и «медиана» для одной группы строк */
+function ChartPair({ label, suffix, heading, stats, scale }: { label: string; suffix: string; heading: string; stats: MetricStat[]; scale: Scale }) {
   return (
-    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground" aria-label="Обозначения">
-      {kinds.map((k) => (
-        <li key={k} className="flex items-center gap-1.5">
-          <span className={cn('h-2.5 w-2.5 rounded-sm', KINDS[k].color)} />
-          {KINDS[k].label}
-        </li>
-      ))}
-    </ul>
+    <div className="space-y-3">
+      <h5 className="text-xs text-muted-foreground">{heading}</h5>
+      <div className="grid gap-6 md:grid-cols-2">
+        <ColumnChart title="Среднее" label={`${label}: среднее${suffix}`} stats={stats} pick={(s) => s.mean} scale={scale} />
+        <ColumnChart title="Медиана" label={`${label}: медиана${suffix}`} stats={stats} pick={(s) => s.median} scale={scale} />
+      </div>
+    </div>
   )
 }
 
-/** Графики железа — среднее и медиана каждого выбранного показателя: весь парк, ЦОДы и статусы. Шкала общая у пары, чтобы столбцы можно было сравнивать */
+/** Графики железа — среднее и медиана каждого выбранного показателя: отдельно по ЦОДам и по статусам. Шкала общая у всех графиков показателя, чтобы столбцы можно было сравнивать */
 export function MetricCharts({ machines }: { machines: FleetMachine[] }) {
   const [selected, setSelected] = useState<MetricKey[]>(['power'])
   // выбранные идут в порядке чипов; последний показатель не снимается — иначе карточка опустеет
@@ -92,13 +88,10 @@ export function MetricCharts({ machines }: { machines: FleetMachine[] }) {
             <section key={key} aria-label={label} className="space-y-3">
               <h4 className="text-[13px] font-semibold">{unit ? `${label}, ${unit}` : label}</h4>
               {stats.length ? (
-                <>
-                  <Legend kinds={[...new Set(stats.map((s) => s.kind))]} />
-                  <div className="grid gap-6 md:grid-cols-2">
-                    <ColumnChart title="Среднее" label={`${label}: среднее`} stats={stats} pick={(s) => s.mean} scale={scale} />
-                    <ColumnChart title="Медиана" label={`${label}: медиана`} stats={stats} pick={(s) => s.median} scale={scale} />
-                  </div>
-                </>
+                <div className="space-y-6">
+                  <ChartPair label={label} suffix="" heading="По ЦОДам" stats={stats.filter((s) => s.kind !== 'status')} scale={scale} />
+                  <ChartPair label={label} suffix=" по статусам" heading="По статусам" stats={stats.filter((s) => s.kind !== 'place')} scale={scale} />
+                </div>
               ) : (
                 <p className="py-4 text-center text-[13px] text-muted-foreground">Нет данных по этому показателю</p>
               )}
