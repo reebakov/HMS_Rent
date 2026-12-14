@@ -39,7 +39,8 @@ function Dashboard({ machines }: { machines: FleetMachine[] }) {
 
   return (
     <>
-      <Card>
+      <MetricCharts machines={charted} />
+      <Card className="mt-6">
         <div className="space-y-3 border-b p-4">
           <div className="flex flex-wrap items-center gap-3">
             <SearchInput
@@ -149,7 +150,6 @@ function Dashboard({ machines }: { machines: FleetMachine[] }) {
           <p className="px-5 py-10 text-center text-[13px] text-muted-foreground">Ничего не найдено</p>
         )}
       </Card>
-      <MetricCharts machines={charted} />
     </>
   )
 }

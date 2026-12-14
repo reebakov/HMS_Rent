@@ -40,7 +40,7 @@ export function MetricCharts({ machines }: { machines: FleetMachine[] }) {
     setSelected((cur) => (!cur.includes(k) ? METRIC_KEYS.filter((m) => m === k || cur.includes(m)) : cur.length > 1 ? cur.filter((m) => m !== k) : cur))
   }
   return (
-    <Card className="mt-6">
+    <Card>
       <CardHeader title="Железо парка" description="Среднее и медиана по ПК с учётом фильтров. Медиана не искажается единичными мощными машинами" />
       <div className="space-y-5 p-5">
         <ChipRow
