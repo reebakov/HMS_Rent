@@ -152,23 +152,28 @@ describe('FleetPage', () => {
 
   it('графики железа: среднее и медиана рейтинга — весь парк и по ЦОДам, ПК без значения не считаются', async () => {
     renderWithProviders(<FleetPage />)
-    const mean = within(await screen.findByRole('region', { name: 'Среднее' }))
-    const med = within(screen.getByRole('region', { name: 'Медиана' }))
+    const mean = within(await screen.findByRole('region', { name: 'Рейтинг: среднее' }))
+    const med = within(screen.getByRole('region', { name: 'Рейтинг: медиана' }))
     expect(mean.getByText('Весь парк').closest('li')).toHaveTextContent('45,3') // (72 + 24 + 40) / 3
     expect(med.getByText('Весь парк').closest('li')).toHaveTextContent('40')
     expect(mean.getByText('Godzen').closest('li')).toHaveTextContent('48')
     expect(med.getByText('Sib').closest('li')).toHaveTextContent('40') // у A4 рейтинга нет
   })
 
-  it('графики: показатель переключается, фильтры сужают выборку, но ЦОДы остаются', async () => {
+  it('графики: показатели выбираются несколько, последний не снимается, фильтры сужают выборку, но ЦОДы остаются', async () => {
     const user = userEvent.setup()
     renderWithProviders(<FleetPage />)
-    const metric = within(await screen.findByRole('group', { name: 'Показатель' }))
+    const metric = within(await screen.findByRole('group', { name: 'Показатели' }))
+    expect(screen.queryByRole('region', { name: 'ОЗУ: медиана' })).not.toBeInTheDocument()
     await user.click(metric.getByRole('button', { name: 'ОЗУ' }))
-    await user.click(metric.getByRole('button', { name: 'ОЗУ' })) // повторный клик выбор не снимает
-    expect(metric.getByRole('button', { name: 'ОЗУ' })).toHaveAttribute('aria-pressed', 'true')
-    const med = () => within(screen.getByRole('region', { name: 'Медиана' }))
+    expect(screen.getByRole('region', { name: 'Рейтинг: медиана' })).toBeInTheDocument() // рейтинг остался
+    const med = () => within(screen.getByRole('region', { name: 'ОЗУ: медиана' }))
     expect(med().getByText('Весь парк').closest('li')).toHaveTextContent('48 ГБ') // 64, 16, 32, 64
+
+    await user.click(metric.getByRole('button', { name: 'Рейтинг' }))
+    expect(screen.queryByRole('region', { name: 'Рейтинг: медиана' })).not.toBeInTheDocument()
+    await user.click(metric.getByRole('button', { name: 'ОЗУ' })) // единственный показатель не снимается
+    expect(metric.getByRole('button', { name: 'ОЗУ' })).toHaveAttribute('aria-pressed', 'true')
 
     await user.click(within(screen.getByRole('group', { name: 'Статус' })).getByRole('button', { name: 'Свободны 1' }))
     expect(med().getByText('Весь парк').closest('li')).toHaveTextContent('16 ГБ')
