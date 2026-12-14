@@ -10,7 +10,7 @@ from sqlalchemy import func, select
 from app.core import clock
 from app.core.config import settings
 from app.db.session import SessionLocal
-from app.models import AssetEvent, Computer, Department, EventType, Pool, SyncRun, UserRole
+from app.models import AssetEvent, Computer, Department, EventType, HardwareProfile, Pool, SyncRun, UserRole
 from app.models.pool import pool_departments
 from tests.sync_fakes import FakeInsight, add_booking, insight_obj, patch_source
 
@@ -187,6 +187,29 @@ async def test_export_filters_and_excludes_archived(client, boss, api, make_comp
     assert [row.split(";")[0] for row in by_pool.splitlines()[1:]] == ["A1"]
     no_pool = (await client.get(api("/admin/inventory/export"), params={"pool_id": "none"})).content.decode("utf-8-sig")
     assert [row.split(";")[0] for row in no_pool.splitlines()[1:]] == ["A2"]
+
+
+async def test_export_follows_every_inventory_filter(client, boss, api, make_computer, make_pool):
+    """Файл совпадает с таблицей на экране: поиск, статус, категория, профиль, архив и «только проблемы» тоже сужают выгрузку."""
+    pool = await make_pool("Main")
+    await make_computer("A1", pool, tier="weak", ram_gb=8)
+    await make_computer("A2", pool, tier="powerful", ram_gb=64, status="booked")
+    await make_computer("A3", pool, tier="powerful", ram_gb=64, is_archived=True)
+    async with SessionLocal() as s:
+        s.add(HardwareProfile(kind="room", name="Рум", is_active=True, min_ram_gb=32))
+        await s.commit()
+
+    async def names(**params):
+        text = (await client.get(api("/admin/inventory/export"), params=params)).content.decode("utf-8-sig")
+        return [row.split(";")[0] for row in text.splitlines()[1:]]
+
+    assert await names() == ["A1", "A2"]
+    assert await names(q="A2") == ["A2"]
+    assert await names(tier="weak") == ["A1"]
+    assert await names(status="booked") == ["A2"]
+    assert await names(profile=1) == ["A2"]
+    assert await names(include_archived="true") == ["A1", "A2", "A3"]
+    assert await names(issues_only="true") == []
 
 
 async def test_export_empty_has_only_header(client, boss, api):

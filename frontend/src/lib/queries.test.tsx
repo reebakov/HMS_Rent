@@ -38,10 +38,12 @@ describe('запросы на чтение', () => {
     expect(api.get).toHaveBeenCalledWith('/auth/config')
   })
 
-  it('inventoryExportUrl: берёт из фильтров только отдел и пул', () => {
+  it('inventoryExportUrl: берёт все фильтры, кроме страницы', () => {
     vi.mocked(api.url).mockReturnValue('/export')
-    expect(q.inventoryExportUrl({ q: 'pc', department_id: 3, pool_id: 'none', status: 'available' })).toBe('/export')
-    expect(api.url).toHaveBeenCalledWith('/admin/inventory/export', { department_id: 3, pool_id: 'none' })
+    expect(q.inventoryExportUrl({ q: 'pc', department_id: 3, pool_id: 'none', status: 'available', profile: 5, issues_only: true, limit: 50, offset: 100 })).toBe('/export')
+    expect(api.url).toHaveBeenCalledWith('/admin/inventory/export', {
+      q: 'pc', department_id: 3, pool_id: 'none', status: 'available', profile: 5, issues_only: true,
+    })
   })
 
   it('useCatalogSummary: берёт /catalog/summary, ключ и интервал из refreshSec', async () => {

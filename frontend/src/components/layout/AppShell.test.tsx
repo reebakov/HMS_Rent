@@ -106,6 +106,17 @@ describe('AppShell: меню по роли', () => {
     expect(screen.getByText(/администратор$/)).toBeInTheDocument()
   })
 
+  it('пункты админки разбиты на группы «Парк», «Аренда», «Система» и идут в этом порядке', () => {
+    session = makeSession({ role: 'admin' })
+    mountShell()
+    const nav = screen.getAllByRole('navigation')[0]
+    const order = [...nav.querySelectorAll('p, a')].map((el) => el.textContent?.replace(/\d+$/, ''))
+    const from = (caption: string) => order.lastIndexOf(caption) // «Парк» есть и ссылкой в меню сотрудника
+    expect(order.slice(from('Парк'), from('Аренда'))).toEqual(['Парк', 'Обзор', 'Инвентаризация', 'Пулы выдачи', 'Румы и технологии'])
+    expect(order.slice(from('Аренда'), from('Система'))).toEqual(['Аренда', 'Сроки аренды', 'Журнал выдачи', 'Виртуалки'])
+    expect(order.slice(from('Система'))).toEqual(['Система', 'Сотрудники и отделы', 'Синхронизация', 'Логи системы', 'API-токены', 'Настройки'])
+  })
+
   it('исполнитель видит блок «Исполнитель» со счётчиком неподготовленных ПК, но не админку', async () => {
     session = makeSession({ role: 'executor' })
     executorOrders = [order(1, false), order(2, false), order(3, true)]

@@ -1,6 +1,7 @@
 from datetime import date
+from typing import Annotated
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Query
 from fastapi.responses import Response
 
 from app.api.deps import DB, AdminUser
@@ -39,10 +40,7 @@ async def stats(_: AdminUser, session: DB) -> StatsOut:
     return await inventory.get_stats(session)
 
 
-@router.get("/inventory", response_model=InventoryPage)
-async def inventory_list(
-    _: AdminUser,
-    session: DB,
+def inventory_filters(
     q: str | None = None,
     status: str | None = None,
     tier: str | None = None,
@@ -51,22 +49,32 @@ async def inventory_list(
     profile: int | None = None,
     issues_only: bool = False,
     include_archived: bool = False,
+) -> dict:
+    """Фильтры инвентаризации: одни и те же у таблицы и у CSV-выгрузки, чтобы файл совпадал с тем, что на экране."""
+    return dict(
+        q=q, status=status, tier=tier, department_id=department_id, pool_id=pool_id, profile_id=profile,
+        issues_only=issues_only, include_archived=include_archived,
+    )
+
+
+Filters = Annotated[dict, Depends(inventory_filters)]
+
+
+@router.get("/inventory", response_model=InventoryPage)
+async def inventory_list(
+    _: AdminUser,
+    session: DB,
+    filters: Filters,
     limit: int = Query(100, ge=1, le=500),
     offset: int = Query(0, ge=0),
 ) -> InventoryPage:
-    items, total = await inventory.list_inventory(
-        session, q=q, status=status, tier=tier, department_id=department_id, pool_id=pool_id,
-        profile_id=profile, issues_only=issues_only, include_archived=include_archived, limit=limit, offset=offset,
-    )
+    items, total = await inventory.list_inventory(session, **filters, limit=limit, offset=offset)
     return InventoryPage(items=items, total=total)
 
 
 @router.get("/inventory/export")
-async def inventory_export(
-    _: AdminUser, session: DB, department_id: int | None = None,
-    pool_id: str | None = Query(default=None, pattern=POOL_FILTER),
-) -> Response:
-    rows, _total = await inventory.list_inventory(session, department_id=department_id, pool_id=pool_id, limit=None)
+async def inventory_export(_: AdminUser, session: DB, filters: Filters) -> Response:
+    rows, _total = await inventory.list_inventory(session, **filters, limit=None)
     filename = f"inventory_{clock.today():%Y-%m-%d}.csv"
     return Response(
         content=inventory.inventory_csv(rows).encode("utf-8"),
