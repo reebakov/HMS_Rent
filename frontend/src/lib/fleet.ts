@@ -20,17 +20,19 @@ export interface FleetFilters {
   place: string // '' — все ЦОДы
   group: StatusGroup | ''
   tier: Tier | ''
+  profile: string // id рума или технологии; '' — любые
 }
 
-export const NO_FILTERS: FleetFilters = { q: '', place: '', group: '', tier: '' }
+export const NO_FILTERS: FleetFilters = { q: '', place: '', group: '', tier: '', profile: '' }
 
-type Dimension = 'place' | 'group' | 'tier'
+type Dimension = 'place' | 'group' | 'tier' | 'profile'
 
 /** Подходит ли ПК под фильтры; `skip` — измерения, которые не учитываем (счётчик не должен зависеть от собственного фильтра) */
 export function matches(m: FleetMachine, f: FleetFilters, ...skip: Dimension[]): boolean {
   if (!skip.includes('place') && f.place && m.location !== f.place) return false
   if (!skip.includes('group') && f.group && statusGroup(m.status) !== f.group) return false
   if (!skip.includes('tier') && f.tier && m.tier !== f.tier) return false
+  if (!skip.includes('profile') && f.profile && !m.fits.includes(Number(f.profile))) return false
   const q = f.q.trim().toLowerCase()
   return !q || [m.name, m.cpu, m.gpu, m.os, m.storage, m.location].some((v) => v?.toLowerCase().includes(q))
 }
@@ -44,6 +46,13 @@ export function countByGroup(machines: FleetMachine[]): Record<StatusGroup, numb
 export function countByTier(machines: FleetMachine[]): Partial<Record<Tier, number>> {
   const counts: Partial<Record<Tier, number>> = {}
   for (const m of machines) counts[m.tier] = (counts[m.tier] ?? 0) + 1
+  return counts
+}
+
+/** Сколько ПК подходит под каждый рум и технологию (по id) */
+export function countByProfile(machines: FleetMachine[]): Record<number, number> {
+  const counts: Record<number, number> = {}
+  for (const m of machines) for (const id of m.fits) counts[id] = (counts[id] ?? 0) + 1
   return counts
 }
 

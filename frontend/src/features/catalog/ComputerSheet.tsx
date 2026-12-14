@@ -1,11 +1,11 @@
 import { Sheet } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
-import { StatusBadge, TierBadge } from '@/components/ui/badge'
+import { Badge, StatusBadge, TierBadge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/card'
 import { DataState } from '@/components/ui/data-state'
 import { InsightAttributes, SpecGrid } from './SpecGrid'
 import { useSession } from '@/auth/AuthProvider'
-import { useComputer } from '@/lib/queries'
+import { useComputer, useProfiles } from '@/lib/queries'
 import type { Computer } from '@/lib/types'
 import { formatRelative } from '@/lib/utils'
 
@@ -22,6 +22,7 @@ export function ComputerSheet({
   const computer = useComputer(computerId)
   const { data } = computer
   const isAdmin = useSession().user.role === 'admin'
+  const profiles = useProfiles().data
 
   return (
     <Sheet
@@ -58,6 +59,19 @@ export function ComputerSheet({
         {(data) => (
           <div className="space-y-6">
             <SpecGrid computer={data} className="xl:grid-cols-2 sm:grid-cols-2" />
+
+            {profiles?.some((p) => data.fits.includes(p.id)) && (
+              <div>
+                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Подходит для</p>
+                <ul className="flex flex-wrap gap-1.5">
+                  {profiles.filter((p) => data.fits.includes(p.id)).map((p) => (
+                    <li key={p.id}>
+                      <Badge tone="primary">{p.name}</Badge>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             <dl className="grid grid-cols-2 gap-4 rounded-xl border p-4 text-[13px]">
               {[

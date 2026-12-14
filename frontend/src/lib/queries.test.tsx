@@ -48,15 +48,22 @@ describe('запросы на чтение', () => {
     vi.mocked(api.get).mockResolvedValue([{ tier: 'weak' }])
     const { result } = hook(() => q.useCatalogSummary(7))
     await waitFor(() => expect(result.current.data).toEqual([{ tier: 'weak' }]))
-    expect(api.get).toHaveBeenCalledWith('/catalog/summary')
-    const query = client.getQueryCache().find({ queryKey: ['catalog-summary'] })!
+    expect(api.get).toHaveBeenCalledWith('/catalog/summary', { profile: undefined })
+    const query = client.getQueryCache().find({ queryKey: ['catalog-summary'], exact: false })!
     expect(query.observers[0].options.refetchInterval).toBe(7000)
+  })
+
+  it('useCatalogSummary: профиль уходит параметром, и счётчики кэшируются отдельно', async () => {
+    vi.mocked(api.get).mockResolvedValue([])
+    hook(() => q.useCatalogSummary(15, 4))
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/catalog/summary', { profile: 4 }))
+    expect(client.getQueryCache().find({ queryKey: ['catalog-summary', 4] })).toBeDefined()
   })
 
   it('useCatalogSummary: интервал по умолчанию 15 секунд', async () => {
     hook(() => q.useCatalogSummary())
     await waitFor(() => expect(api.get).toHaveBeenCalled())
-    expect(client.getQueryCache().find({ queryKey: ['catalog-summary'] })!.observers[0].options.refetchInterval).toBe(15_000)
+    expect(client.getQueryCache().find({ queryKey: ['catalog-summary'], exact: false })!.observers[0].options.refetchInterval).toBe(15_000)
   })
 
   it('useComputers: фильтры уходят query-параметрами, ключ зависит от фильтров', async () => {

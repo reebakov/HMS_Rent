@@ -13,8 +13,9 @@ import { BuildOrderDialog } from '@/features/catalog/BuildOrderDialog'
 import { ViewToggle, useViewMode } from '@/components/ui/view-toggle'
 import { useSession } from '@/auth/AuthProvider'
 import { useDebouncedSearch } from '@/lib/hooks'
-import { useCatalogSummary, useComputers, useSdConfig, type ComputerFilters } from '@/lib/queries'
-import { BOOKING_BATCH_LIMIT, TIERS, TIER_ORDER } from '@/lib/dictionaries'
+import { useCatalogSummary, useComputers, useProfiles, useSdConfig, type ComputerFilters } from '@/lib/queries'
+import { ProfileOptions } from '@/features/profiles/ProfileOptions'
+import { BOOKING_BATCH_LIMIT, TIERS, TIER_ORDER, requirementLabels } from '@/lib/dictionaries'
 import type { Computer, Tier } from '@/lib/types'
 import { plural } from '@/lib/utils'
 
@@ -30,7 +31,12 @@ export function CatalogPage() {
   // категория и фильтры живут в адресной строке — ссылкой можно поделиться
   const [params, setParams] = useSearchParams()
   const tier = oneOf<Tier>(params.get('tier'), TIER_ORDER, 'medium')
+  // рум или технология: пока список не загружен, верим адресной строке; потом — только существующему и активному
+  const profiles = useProfiles()
+  const profileId = Number(params.get('profile')) || undefined
+  const profile = profiles.data?.find((p) => p.id === profileId)
   const filters: ComputerFilters = {
+    profile: profiles.data ? profile?.id : profileId,
     tier,
     q: params.get('q') ?? undefined,
     min_ram: Number(params.get('min_ram')) || undefined,
@@ -40,7 +46,7 @@ export function CatalogPage() {
   }
 
   const session = useSession()
-  const summary = useCatalogSummary(session.catalog_refresh_sec)
+  const summary = useCatalogSummary(session.catalog_refresh_sec, filters.profile)
   const computers = useComputers(filters, session.catalog_refresh_sec)
   const [view, setView] = useViewMode('catalog')
   const [vmOpen, setVmOpen] = useState(false)
@@ -102,10 +108,22 @@ export function CatalogPage() {
               ? `${count} ${plural(count, ['компьютер', 'компьютера', 'компьютеров'])} доступно`
               : !computers.isError && 'Загружаем…'}
           </p>
+          {profile && (
+            <p className="mt-1 text-[13px]">
+              <span className="font-medium">{profile.name}:</span>{' '}
+              <span className="text-muted-foreground">{requirementLabels(profile).join(', ') || 'требований нет'}</span>
+            </p>
+          )}
         </div>
 
         <div data-tour="filters" className="flex flex-wrap items-center gap-3">
           <SearchInput className="sm:w-64" label="Поиск по каталогу" placeholder="Имя, процессор, видеокарта…" value={search} onChange={setSearch} />
+          {profiles.data && profiles.data.length > 0 && (
+            <Select className="w-52" aria-label="Рум или технология" value={filters.profile ?? ''} onChange={(e) => update({ profile: e.target.value || undefined })}>
+              <option value="">Любой рум и технология</option>
+              <ProfileOptions profiles={profiles.data} />
+            </Select>
+          )}
           <Select
             className="w-36"
             aria-label="Минимум ОЗУ"

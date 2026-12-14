@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { render } from '@testing-library/react'
 import type { QueryLike } from '@/components/ui/data-state'
-import type { Booking, Computer, ExecutorOrder, ServiceRequest, Session } from '@/lib/types'
+import type { Booking, Computer, ExecutorOrder, ProfileAdmin, ServiceRequest, Session } from '@/lib/types'
 
 export function renderWithProviders(ui: ReactElement, { route = '/' }: { route?: string } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
@@ -53,6 +53,12 @@ export const makeSession = (over: Partial<Session['user']> = {}): Session => ({
   app_subtitle: 'Аренда техники',
   insight_mode: 'mock',
   catalog_refresh_sec: 3600,
+})
+
+export const makeProfile = (over: Partial<ProfileAdmin> = {}): ProfileAdmin => ({
+  id: 1, kind: 'room', name: 'PokerStars', description: null, is_active: true,
+  min_cpu: null, min_cpu_mark: null, min_ram_gb: null, gpu_required: false, min_gpu: null, min_gpu_mark: null,
+  min_disk_kind: null, min_disk_gb: null, min_score: null, fit_total: 0, fit_available: 0, ...over,
 })
 
 export const makeComputer = (over: Partial<Computer> = {}): Computer => ({

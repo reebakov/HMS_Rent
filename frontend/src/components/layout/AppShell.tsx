@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ComponentType, type MouseEvent } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { AlarmClock, Gauge, ArrowLeftRight, BarChart3, Boxes, ClipboardList, Cloud, Layers, LayoutGrid, Eye, KeyRound, LogOut, Menu, LifeBuoy, MonitorSmartphone, RefreshCw, Settings, Users, Wrench, X, Activity } from 'lucide-react'
+import { AlarmClock, Gamepad2, Gauge, ArrowLeftRight, BarChart3, Boxes, ClipboardList, Cloud, Layers, LayoutGrid, Eye, KeyRound, LogOut, Menu, LifeBuoy, MonitorSmartphone, RefreshCw, Settings, Users, Wrench, X, Activity } from 'lucide-react'
 import { useExecutorOrders, useExecutorProblems, useExecutorReturns, useExecutorVms, useExtensions, useOverdue, useTermRequests } from '@/lib/queries'
 import { canExecute, isOpenProblem, ROLE_LABELS } from '@/lib/dictionaries'
 import { useSeenProblemId } from '@/lib/seen-problems'
@@ -34,6 +34,7 @@ const adminNav: NavItem[] = [
   { to: '/admin', label: 'Обзор', icon: BarChart3 },
   { to: '/admin/inventory', label: 'Инвентаризация', icon: Boxes },
   { to: '/admin/pools', label: 'Пулы выдачи', icon: Layers },
+  { to: '/admin/profiles', label: 'Румы и технологии', icon: Gamepad2 },
   { to: '/admin/journal', label: 'Журнал выдачи', icon: ArrowLeftRight },
   { to: '/admin/overdue', label: 'Сроки аренды', icon: AlarmClock },
   { to: '/admin/vms', label: 'Виртуалки', icon: Cloud },

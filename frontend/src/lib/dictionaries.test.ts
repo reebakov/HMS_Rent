@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { canExecute, canExtendVm, canReleaseVm, ROLE_LABELS, VM_STATUS } from './dictionaries'
+import { canExecute, canExtendVm, canReleaseVm, requirementLabels, ROLE_LABELS, VM_STATUS } from './dictionaries'
+import { makeProfile } from '@/test/helpers'
 import type { VmStatus } from './types'
 
 describe('VM_STATUS', () => {
@@ -44,5 +45,22 @@ describe('роли', () => {
 
   it('у каждой роли есть подпись', () => {
     expect(ROLE_LABELS).toEqual({ user: 'сотрудник', executor: 'исполнитель', admin: 'администратор' })
+  })
+})
+
+describe('requirementLabels', () => {
+  it('без требований — пусто', () => expect(requirementLabels(makeProfile())).toEqual([]))
+
+  it('все требования словами, в порядке: процессор, ОЗУ, видеокарта, диск, объём, рейтинг', () => {
+    const p = makeProfile({
+      min_cpu: 'i5-10400', min_ram_gb: 16, gpu_required: true, min_gpu: 'GTX 1650', min_disk_kind: 'nvme', min_disk_gb: 256, min_score: 30,
+    })
+    expect(requirementLabels(p)).toEqual([
+      'процессор не слабее i5-10400', 'ОЗУ от 16 ГБ', 'видеокарта не слабее GTX 1650', 'диск NVMe или быстрее', 'диск от 256 ГБ', 'рейтинг от 30',
+    ])
+  })
+
+  it('дискретная видеокарта без модели', () => {
+    expect(requirementLabels(makeProfile({ gpu_required: true }))).toEqual(['дискретная видеокарта'])
   })
 })
