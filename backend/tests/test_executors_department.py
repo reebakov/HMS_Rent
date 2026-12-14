@@ -52,9 +52,10 @@ async def test_moving_to_department_takes_effect_immediately(client, api, login,
     assert (await client.get(api("/executor/orders"))).status_code == 200
 
 
-async def test_executor_by_department_has_no_admin_rights(client, api, login, make_user, hms):
+async def test_executor_by_department_gets_panel_but_not_admin_only_features(client, api, login, make_user, hms):
     login(await sso_user(make_user, department=hms))
-    assert (await client.get(api("/admin/users"))).status_code == 403
+    assert (await client.get(api("/admin/users"))).status_code == 200
+    assert (await client.get(api("/admin/tokens"))).status_code == 403  # токены — только администратору
 
 
 async def test_admin_list_shows_executor_role(client, api, login, make_user, hms):

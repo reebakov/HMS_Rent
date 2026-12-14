@@ -381,9 +381,10 @@ async def test_sso_executor_granted_and_revoked_by_list(client, login, make_user
     login(await make_user("worker@corp.io", auth_source=source, email="worker@corp.io", password=None))
     assert (await client.get(api("/auth/me"))).json()["user"]["role"] == "executor"
     assert (await client.get(api("/executor/orders"))).status_code == 200
-    assert (await client.get(api("/admin/stats"))).status_code == 403  # исполнитель — не администратор
-    executors_file("someone-else@corp.io")  # убрали из списка — раздел пропал без повторного входа
+    assert (await client.get(api("/admin/stats"))).status_code == 200  # админ-панель открыта исполнителю
+    executors_file("someone-else@corp.io")  # убрали из списка — разделы пропали без повторного входа
     assert (await client.get(api("/executor/orders"))).status_code == 403
+    assert (await client.get(api("/admin/stats"))).status_code == 403
     assert (await client.get(api("/auth/me"))).json()["user"]["role"] == "user"
 
 

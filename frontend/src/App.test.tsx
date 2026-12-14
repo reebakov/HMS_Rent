@@ -83,6 +83,21 @@ describe('App: аноним', () => {
   })
 })
 
+describe('App: исполнитель', () => {
+  const executor = () => makeSession({ role: 'executor' })
+
+  it.each(['/admin', '/admin/inventory', '/admin/pools', '/admin/people', '/admin/settings'])('%s открыт', async (route) => {
+    mount(route, executor())
+    expect(await screen.findByText(/stub:admin/)).toBeInTheDocument()
+  })
+
+  it('/admin/tokens закрыт: токены только у администратора', async () => {
+    mount('/admin/tokens', executor())
+    expect(await screen.findByText('stub:catalog')).toBeInTheDocument()
+    expect(screen.queryByText('stub:admin-tokens')).not.toBeInTheDocument()
+  })
+})
+
 describe('App: сотрудник', () => {
   it('видит каталог и «Моя аренда» внутри оболочки с навигацией', async () => {
     mount('/', employee())

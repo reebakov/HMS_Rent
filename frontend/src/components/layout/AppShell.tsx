@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ComponentType, type MouseEvent } from
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { AlarmClock, Gamepad2, Gauge, ArrowLeftRight, BarChart3, Boxes, ClipboardList, Cloud, Layers, LayoutGrid, Eye, KeyRound, LogOut, Menu, LifeBuoy, MonitorSmartphone, RefreshCw, Settings, Users, Wrench, X, Activity } from 'lucide-react'
 import { useExecutorOrders, useExecutorProblems, useExecutorReturns, useExecutorVms, useExtensions, useOverdue, useTermRequests } from '@/lib/queries'
-import { canExecute, isOpenProblem, ROLE_LABELS } from '@/lib/dictionaries'
+import { canExecute, canOpenPanel, isOpenProblem, ROLE_LABELS } from '@/lib/dictionaries'
 import { useSeenProblemId } from '@/lib/seen-problems'
 import { useAuth, useSession } from '@/auth/AuthProvider'
 import { NotificationBell } from './NotificationBell'
@@ -97,6 +97,7 @@ export function AppShell() {
   const session = useSession()
   const isAdmin = session.user.role === 'admin'
   const isExecutor = canExecute(session.user.role)
+  const inPanel = canOpenPanel(session.user.role) // админ-панель открыта и исполнителям
   // счётчик у «Задач исполнителя»: выданные ПК, по которым исполнитель ещё не внёс данные для подключения
   // заказы, ждущие подготовки, вернувшиеся ПК, ждущие очистки диска, и ВМ, ждущие проверки
   const waitingCount =
@@ -108,9 +109,9 @@ export function AppShell() {
   const problemsCount = useExecutorProblems(isExecutor).data?.filter((p) => isOpenProblem(p) && p.id > seenProblemId).length ?? 0
   // «Сроки аренды» требуют внимания: просрочки, заявки на срок и продления, которые ещё не отметили «Принято»
   const deadlinesCount =
-    (useOverdue(isAdmin).data?.length ?? 0) +
-    (useTermRequests(isAdmin).data?.length ?? 0) +
-    (useExtensions(isAdmin).data?.filter((e) => !e.acknowledged_at).length ?? 0)
+    (useOverdue(inPanel).data?.length ?? 0) +
+    (useTermRequests(inPanel).data?.length ?? 0) +
+    (useExtensions(inPanel).data?.filter((e) => !e.acknowledged_at).length ?? 0)
   const { logout, stopViewAs } = useAuth()
   const navigate = useNavigate()
   const leaveViewAs = async () => {
@@ -165,14 +166,16 @@ export function AppShell() {
         {isExecutor && (
           <NavGroup title="Исполнитель" items={executorNav.map((i) => ({ ...i, badge: i.to === '/executor' ? waitingCount : problemsCount }))} onNavigate={closeMenu} />
         )}
-        {isAdmin && (
+        {inPanel && (
           <>
             {adminNav.map((group, n) => (
               <NavGroup
                 key={group.caption}
                 title={n === 0 ? 'Администрирование' : undefined}
                 caption={group.caption}
-                items={group.items.map((i) => (i.to === '/admin/overdue' ? { ...i, badge: deadlinesCount } : i))}
+                items={group.items
+                  .filter((i) => isAdmin || i.to !== '/admin/tokens') // токены есть только у администратора
+                  .map((i) => (i.to === '/admin/overdue' ? { ...i, badge: deadlinesCount } : i))}
                 onNavigate={closeMenu}
               />
             ))}

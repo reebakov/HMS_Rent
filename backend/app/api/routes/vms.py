@@ -1,6 +1,6 @@
 from fastapi import APIRouter, status
 
-from app.api.deps import DB, AdminUser, CurrentUser
+from app.api.deps import DB, CurrentUser, PanelUser
 from app.models import VirtualMachine
 from app.schemas.vm import VmCreate, VmExtend, VmOptions, VmOut
 from app.services import vms as service
@@ -34,5 +34,5 @@ async def extend_vm(vm_id: int, data: VmExtend, user: CurrentUser, session: DB) 
 
 
 @router.get("/admin/vms", response_model=list[VmOut])
-async def all_vms(_: AdminUser, session: DB, include_deleted: bool = False) -> list[VirtualMachine]:
+async def all_vms(_: PanelUser, session: DB, include_deleted: bool = False) -> list[VirtualMachine]:
     return await service.list_vms(session, include_deleted=include_deleted)

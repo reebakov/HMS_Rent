@@ -22,7 +22,7 @@ import { OverduePage } from '@/pages/admin/OverduePage'
 import { ExecutorOrdersPage } from '@/pages/executor/ExecutorOrdersPage'
 import { ExecutorOrderPage } from '@/pages/executor/ExecutorOrderPage'
 import { ExecutorProblemsPage } from '@/pages/executor/ExecutorProblemsPage'
-import { canExecute } from '@/lib/dictionaries'
+import { canExecute, canOpenPanel } from '@/lib/dictionaries'
 
 function RequireAuth({ children }: { children: ReactElement }) {
   const { session } = useAuth()
@@ -32,6 +32,11 @@ function RequireAuth({ children }: { children: ReactElement }) {
 function RequireAdmin({ children }: { children: ReactElement }) {
   const { session } = useAuth()
   return session?.user.role === 'admin' ? children : <Navigate to="/" replace />
+}
+
+function RequirePanel({ children }: { children: ReactElement }) {
+  const { session } = useAuth()
+  return session && canOpenPanel(session.user.role) ? children : <Navigate to="/" replace />
 }
 
 function RequireExecutor({ children }: { children: ReactElement }) {
@@ -66,18 +71,18 @@ export default function App() {
         <Route path="executor" element={<RequireExecutor><ExecutorOrdersPage /></RequireExecutor>} />
         <Route path="problems" element={<RequireExecutor><ExecutorProblemsPage /></RequireExecutor>} />
         <Route path="executor/orders/:id" element={<RequireExecutor><ExecutorOrderPage /></RequireExecutor>} />
-        <Route path="admin" element={<RequireAdmin><AdminOverviewPage /></RequireAdmin>} />
-        <Route path="admin/inventory" element={<RequireAdmin><InventoryPage /></RequireAdmin>} />
-        <Route path="admin/pools" element={<RequireAdmin><PoolsPage /></RequireAdmin>} />
-        <Route path="admin/profiles" element={<RequireAdmin><ProfilesPage /></RequireAdmin>} />
-        <Route path="admin/journal" element={<RequireAdmin><JournalPage /></RequireAdmin>} />
-        <Route path="admin/events" element={<RequireAdmin><EventsPage /></RequireAdmin>} />
-        <Route path="admin/sync" element={<RequireAdmin><SyncPage /></RequireAdmin>} />
-        <Route path="admin/vms" element={<RequireAdmin><VmsPage /></RequireAdmin>} />
-        <Route path="admin/overdue" element={<RequireAdmin><OverduePage /></RequireAdmin>} />
-        <Route path="admin/people" element={<RequireAdmin><PeoplePage /></RequireAdmin>} />
+        <Route path="admin" element={<RequirePanel><AdminOverviewPage /></RequirePanel>} />
+        <Route path="admin/inventory" element={<RequirePanel><InventoryPage /></RequirePanel>} />
+        <Route path="admin/pools" element={<RequirePanel><PoolsPage /></RequirePanel>} />
+        <Route path="admin/profiles" element={<RequirePanel><ProfilesPage /></RequirePanel>} />
+        <Route path="admin/journal" element={<RequirePanel><JournalPage /></RequirePanel>} />
+        <Route path="admin/events" element={<RequirePanel><EventsPage /></RequirePanel>} />
+        <Route path="admin/sync" element={<RequirePanel><SyncPage /></RequirePanel>} />
+        <Route path="admin/vms" element={<RequirePanel><VmsPage /></RequirePanel>} />
+        <Route path="admin/overdue" element={<RequirePanel><OverduePage /></RequirePanel>} />
+        <Route path="admin/people" element={<RequirePanel><PeoplePage /></RequirePanel>} />
         <Route path="admin/tokens" element={<RequireAdmin><TokensPage /></RequireAdmin>} />
-        <Route path="admin/settings" element={<RequireAdmin><SettingsPage /></RequireAdmin>} />
+        <Route path="admin/settings" element={<RequirePanel><SettingsPage /></RequirePanel>} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
