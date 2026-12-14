@@ -10,7 +10,8 @@ import { Pagination } from '@/components/ui/pagination'
 import { StatusBadge, TierBadge } from '@/components/ui/badge'
 import { ComputerHistorySheet } from '@/features/admin/ComputerHistorySheet'
 import { ViewToggle, useViewMode } from '@/components/ui/view-toggle'
-import { useAssignPool, useDepartments, useInventory, usePools, inventoryExportUrl, type InventoryFilters } from '@/lib/queries'
+import { useAssignPool, useDepartments, useInventory, usePools, useAdminProfiles, inventoryExportUrl, type InventoryFilters } from '@/lib/queries'
+import { ProfileOptions } from '@/features/profiles/ProfileOptions'
 import { STATUSES, TIERS, TIER_ORDER } from '@/lib/dictionaries'
 import { useDebouncedSearch } from '@/lib/hooks'
 import type { ComputerStatus } from '@/lib/types'
@@ -40,6 +41,7 @@ export function InventoryPage() {
   const [filters, setFilters] = useState<InventoryFilters>({
     issues_only: params.get('issues') === '1' || undefined,
     pool_id: params.get('pool') ?? undefined,
+    profile: Number(params.get('profile')) || undefined,
     status: statusFromUrl(params.get('status')) || undefined,
   })
   const [page, setPage] = useState(0)
@@ -50,6 +52,7 @@ export function InventoryPage() {
 
   const departments = useDepartments()
   const pools = usePools()
+  const profiles = useAdminProfiles()
   const assign = useAssignPool()
   const inventory = useInventory({ ...filters, limit: PAGE, offset: page * PAGE })
   const { data, isFetching } = inventory
@@ -115,6 +118,10 @@ export function InventoryPage() {
                 {p.name}
               </option>
             ))}
+          </Select>
+          <Select className="w-48" aria-label="Фильтр по руму или технологии" value={filters.profile ?? ''} onChange={(e) => set({ profile: Number(e.target.value) || undefined })}>
+            <option value="">Любой рум и технология</option>
+            <ProfileOptions profiles={profiles.data} />
           </Select>
           <Select className="w-40" aria-label="Фильтр по статусу" value={filters.status ?? ''} onChange={(e) => set({ status: e.target.value || undefined })}>
             <option value="">Все статусы</option>

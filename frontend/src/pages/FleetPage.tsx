@@ -5,13 +5,13 @@ import { StatusBadge } from '@/components/ui/badge'
 import { DataState } from '@/components/ui/data-state'
 import { SearchInput } from '@/components/ui/input'
 import { DataTable, Th } from '@/components/ui/table'
-import { TIER_ORDER, TIERS } from '@/lib/dictionaries'
+import { PROFILE_KINDS, requirementLabels, TIER_ORDER, TIERS } from '@/lib/dictionaries'
 import {
-  countByGroup, countByTier, GROUPS, matches, nextSort, NO_FILTERS, placeStats, sortMachines,
+  countByGroup, countByProfile, countByTier, GROUPS, matches, nextSort, NO_FILTERS, placeStats, sortMachines,
   type FleetFilters, type FleetSort, type FleetSortKey, type StatusGroup,
 } from '@/lib/fleet'
-import { useFleet } from '@/lib/queries'
-import type { FleetMachine, Tier } from '@/lib/types'
+import { useFleet, useProfiles } from '@/lib/queries'
+import type { FleetMachine, ProfileKind, Tier } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
 const GROUP_ORDER = Object.keys(GROUPS) as StatusGroup[]
@@ -60,11 +60,13 @@ function ChipRow<T extends string>({ label, value, chips, onChange }: { label: s
 function Dashboard({ machines }: { machines: FleetMachine[] }) {
   const [filters, setFilters] = useState<FleetFilters>(NO_FILTERS)
   const set = (patch: Partial<FleetFilters>) => setFilters((f) => ({ ...f, ...patch }))
-  const filtered = filters.q.trim() !== '' || filters.place !== '' || filters.group !== '' || filters.tier !== ''
+  const filtered = filters.q.trim() !== '' || filters.place !== '' || filters.group !== '' || filters.tier !== '' || filters.profile !== ''
 
   // Счётчик не зависит от собственного фильтра: выбор «Заняты» не обнуляет «Свободны», выбор ЦОДа — остальные ЦОДы
   const byGroup = useMemo(() => countByGroup(machines.filter((m) => matches(m, filters, 'group'))), [machines, filters])
   const byTier = useMemo(() => countByTier(machines.filter((m) => matches(m, filters, 'tier'))), [machines, filters])
+  const byProfile = useMemo(() => countByProfile(machines.filter((m) => matches(m, filters, 'profile'))), [machines, filters])
+  const profiles = useProfiles().data ?? []
   const places = useMemo(() => placeStats(machines.filter((m) => matches(m, filters, 'place', 'group'))), [machines, filters])
   const [sort, setSort] = useState<FleetSort | null>(null)
   const shown = useMemo(() => sortMachines(machines.filter((m) => matches(m, filters)), sort), [machines, filters, sort])
@@ -123,6 +125,25 @@ function Dashboard({ machines }: { machines: FleetMachine[] }) {
             ...TIER_OPTIONS.map((t) => ({ value: t, label: TIERS[t].short, count: byTier[t] ?? 0 })),
           ]}
         />
+        {(Object.keys(PROFILE_KINDS) as ProfileKind[]).map((kind) => {
+          const items = profiles.filter((p) => p.kind === kind)
+          return (
+            items.length > 0 && (
+              <ChipRow
+                key={kind}
+                label={PROFILE_KINDS[kind].label}
+                value={filters.profile}
+                onChange={(profile) => set({ profile })}
+                chips={items.map((p) => ({
+                  value: String(p.id),
+                  label: p.name,
+                  count: byProfile[p.id] ?? 0,
+                  title: requirementLabels(p).join(', ') || 'без требований',
+                }))}
+              />
+            )
+          )
+        })}
       </div>
 
       {shown.length ? (

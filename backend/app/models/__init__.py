@@ -8,6 +8,7 @@ from app.models.enums import (
     ComputerStatus,
     EventType,
     NotificationKind,
+    ProfileKind,
     ServiceRequestKind,
     SyncRunStatus,
     TermRequestStatus,
@@ -18,6 +19,7 @@ from app.models.enums import (
 from app.models.event import AssetEvent, SyncRun
 from app.models.notification import Notification
 from app.models.pool import Pool, pool_departments
+from app.models.profile import HardwareProfile
 from app.models.service_request import ServiceRequest
 from app.models.user import User
 from app.models.vm import AppSetting, VirtualMachine
@@ -33,9 +35,11 @@ __all__ = [
     "ComputerStatus",
     "Department",
     "EventType",
+    "HardwareProfile",
     "Notification",
     "NotificationKind",
     "Pool",
+    "ProfileKind",
     "ServiceRequest",
     "ServiceRequestKind",
     "SyncRun",

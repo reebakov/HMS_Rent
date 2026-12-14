@@ -70,6 +70,7 @@ export interface ComputerDetail extends Computer {
   ip_address: string | null
   note: string | null
   attributes: Record<string, string>
+  fits: number[] // id румов и технологий, под которые ПК подходит по железу
 }
 
 export interface TierSummary {
@@ -757,4 +758,40 @@ export interface FleetMachine {
   os: string | null
   location: string
   status: ComputerStatus
+  fits: number[] // id румов и технологий, под которые ПК подходит по железу
+}
+
+// ---------- Румы и технологии ----------
+
+export type ProfileKind = 'room' | 'tech'
+
+/** Рум или технология и минимальное железо; пустое требование (null) не проверяется */
+export interface Profile {
+  id: number
+  kind: ProfileKind
+  name: string
+  description: string | null
+  is_active: boolean
+  min_cpu: string | null
+  min_cpu_mark: number | null
+  min_ram_gb: number | null
+  gpu_required: boolean
+  min_gpu: string | null
+  min_gpu_mark: number | null
+  min_disk_kind: 'ssd' | 'nvme' | null
+  min_disk_gb: number | null
+  min_score: number | null
+}
+
+export interface ProfileAdmin extends Profile {
+  fit_total: number // сколько ПК парка подходит
+  fit_available: number // из них свободно
+}
+
+/** Что можно менять на сайте; null у требования выключает его */
+export type ProfileSave = Partial<Omit<Profile, 'id' | 'min_cpu_mark' | 'min_gpu_mark'>>
+
+export interface HardwareModels {
+  cpu: { name: string; mark: number }[]
+  gpu: { name: string; mark: number }[]
 }

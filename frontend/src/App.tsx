@@ -12,6 +12,7 @@ import { InventoryPage } from '@/pages/admin/InventoryPage'
 import { JournalPage } from '@/pages/admin/JournalPage'
 import { SyncPage } from '@/pages/admin/SyncPage'
 import { PoolsPage } from '@/pages/admin/PoolsPage'
+import { ProfilesPage } from '@/pages/admin/ProfilesPage'
 import { EventsPage } from '@/pages/admin/EventsPage'
 import { SettingsPage } from '@/pages/admin/SettingsPage'
 import { TokensPage } from '@/pages/admin/TokensPage'
@@ -68,6 +69,7 @@ export default function App() {
         <Route path="admin" element={<RequireAdmin><AdminOverviewPage /></RequireAdmin>} />
         <Route path="admin/inventory" element={<RequireAdmin><InventoryPage /></RequireAdmin>} />
         <Route path="admin/pools" element={<RequireAdmin><PoolsPage /></RequireAdmin>} />
+        <Route path="admin/profiles" element={<RequireAdmin><ProfilesPage /></RequireAdmin>} />
         <Route path="admin/journal" element={<RequireAdmin><JournalPage /></RequireAdmin>} />
         <Route path="admin/events" element={<RequireAdmin><EventsPage /></RequireAdmin>} />
         <Route path="admin/sync" element={<RequireAdmin><SyncPage /></RequireAdmin>} />

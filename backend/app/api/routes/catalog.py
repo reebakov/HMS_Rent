@@ -1,18 +1,25 @@
 from fastapi import APIRouter
 
 from app.api.deps import DB, CurrentUser
-from app.models import Computer, Department, Tier
+from app.models import Computer, Department, HardwareProfile, Tier
 from app.schemas.computer import ComputerDetail, ComputerOut, TierSummary
 from app.schemas.department import DepartmentOut
+from app.schemas.profile import ProfileOut
 from app.schemas.service_request import OrderOptions, earliest_wanted_by
-from app.services import catalog, departments, runtime
+from app.services import catalog, departments, profiles, runtime
 
 router = APIRouter(tags=["catalog"])
 
 
 @router.get("/catalog/summary", response_model=list[TierSummary])
-async def catalog_summary(user: CurrentUser, session: DB) -> list[TierSummary]:
-    return await catalog.tier_summary(session, user)
+async def catalog_summary(user: CurrentUser, session: DB, profile: int | None = None) -> list[TierSummary]:
+    return await catalog.tier_summary(session, user, profile)
+
+
+@router.get("/profiles", response_model=list[ProfileOut])
+async def list_profiles(_: CurrentUser, session: DB) -> list[HardwareProfile]:
+    """Румы и технологии с их требованиями: по ним сотрудники фильтруют каталог и «Парк»."""
+    return await profiles.active_profiles(session)
 
 
 @router.get("/catalog/order-options", response_model=OrderOptions)
@@ -30,11 +37,12 @@ async def list_computers(
     q: str | None = None,
     min_ram: int | None = None,
     gpu: catalog.GpuKind | None = None,
+    profile: int | None = None,
     only_available: bool = True,
     sort: catalog.Sort = "name",
 ) -> list[Computer]:
     return await catalog.list_computers(
-        session, user, tier=tier, q=q, min_ram=min_ram, gpu=gpu, only_available=only_available, sort=sort
+        session, user, tier=tier, q=q, min_ram=min_ram, gpu=gpu, profile_id=profile, only_available=only_available, sort=sort
     )
 
 

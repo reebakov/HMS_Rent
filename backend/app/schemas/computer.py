@@ -33,6 +33,7 @@ class ComputerDetail(ComputerOut):
     ip_address: str | None
     note: str | None
     attributes: dict[str, Any]
+    fits: list[int] = []  # id румов и технологий, под которые ПК подходит по железу
 
 
 class TierSummary(BaseModel):

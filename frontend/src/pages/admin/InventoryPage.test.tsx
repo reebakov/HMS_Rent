@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { InventoryPage } from './InventoryPage'
 import { api } from '@/lib/api'
-import { failGetOnce, makeComputer, renderWithProviders } from '@/test/helpers'
+import { failGetOnce, makeComputer, makeProfile, renderWithProviders } from '@/test/helpers'
 import type { InventoryRow, Pool } from '@/lib/types'
 
 vi.mock('@/lib/api', async (orig) => {
@@ -71,6 +71,7 @@ beforeEach(() => {
   vi.mocked(api.get).mockImplementation(async (path: string) => {
     if (path === '/admin/inventory') return { items: rows, total }
     if (path === '/admin/pools') return pools
+    if (path === '/admin/profiles') return [makeProfile({ id: 5, name: 'PokerStars' }), makeProfile({ id: 6, name: 'Скрытый', is_active: false })]
     if (path === '/departments') return departments
     throw new Error(`неожиданный GET ${path}`)
   })
@@ -78,6 +79,25 @@ beforeEach(() => {
 })
 
 describe('InventoryPage', () => {
+  it('фильтр по руму или технологии: уходит параметром profile, видны и скрытые профили', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<InventoryPage />)
+    await screen.findByText('PC-001')
+    const select = await screen.findByLabelText('Фильтр по руму или технологии')
+    expect(within(select).getByRole('option', { name: 'Скрытый' })).toBeInTheDocument()
+
+    await user.selectOptions(select, 'PokerStars')
+
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/admin/inventory', expect.objectContaining({ profile: 5 })))
+  })
+
+  it('профиль из ссылки «Подходящие ПК» применяется сразу', async () => {
+    renderWithProviders(<InventoryPage />, { route: '/admin/inventory?profile=5' })
+    await screen.findByText('PC-001')
+    expect(api.get).toHaveBeenCalledWith('/admin/inventory', expect.objectContaining({ profile: 5 }))
+    expect(screen.getByLabelText('Фильтр по руму или технологии')).toHaveValue('5')
+  })
+
   it('рисует таблицу: ПК, пул, отдел, ответственного, заказ и счётчик записей', async () => {
     renderWithProviders(<InventoryPage />)
     expect(await screen.findByText('PC-001')).toBeInTheDocument()
@@ -206,7 +226,7 @@ describe('InventoryPage', () => {
     const user = userEvent.setup()
     renderWithProviders(<InventoryPage />)
     await screen.findByText('PC-001')
-    for (const name of ['Поиск по инвентаризации', 'Фильтр по пулу', 'Фильтр по статусу', 'Фильтр по категории', 'Фильтр по отделу']) {
+    for (const name of ['Поиск по инвентаризации', 'Фильтр по пулу', 'Фильтр по руму или технологии', 'Фильтр по статусу', 'Фильтр по категории', 'Фильтр по отделу']) {
       expect(screen.getByLabelText(name)).toBeInTheDocument()
     }
     await user.click(screen.getByRole('checkbox', { name: 'Выбрать PC-002' }))

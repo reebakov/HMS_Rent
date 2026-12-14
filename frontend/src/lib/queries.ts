@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from './api'
 import type {
   Booking, BookingBatchCreate, BookingBatchOut, BookingCreate, BookingExtend, Computer, ComputerDetail, ComputerHistory, Department, DepartmentUsage,
-  AdminUserRow, ApiToken, ApiTokenCreated, AppSettings, AuthConfig, InventoryPage, InventoryRow, Pool, PoolAssignResult, Stats, SyncInfo, SyncRun,
+  AdminUserRow, ApiToken, ApiTokenCreated, AppSettings, AuthConfig, InventoryPage, InventoryRow, Pool, PoolAssignResult, Profile, ProfileAdmin, ProfileSave, HardwareModels, Stats, SyncInfo, SyncRun,
   Tier, TierSummary, Vm, VmCreate, VmOptions, ServiceRequest, OverdueItem, SyncRunDetails, EventPage, ExtensionOut, RequestDetail, VsphereCheck, TermRequestOut, OrderOptions, BuildCreate,
   ClusterCapacity, FleetMachine, IdleServers, VmNumbers, NotificationList, ExecutorBuild, ExecutorBuildIssue, ExternalRental, NormInfo, PoolShort, ExecutorDiagnostic, ExecutorOrder, ExecutorProblem, ExecutorReject, ExecutorResult, ExecutorVm, ExecutorVmReject, ProblemTransition, Replacement,
 } from './types'
@@ -14,15 +14,16 @@ export interface ComputerFilters {
   q?: string
   min_ram?: number
   gpu?: 'discrete' | 'integrated' // дискретная или встроенная видеокарта (нет карты — встроенная)
+  profile?: number // подходят под рум или технологию
   sort?: 'name' | 'power_desc' | 'power_asc'
 }
 
 export const useAuthConfig = () => useQuery({ queryKey: ['auth-config'], queryFn: () => api.get<AuthConfig>('/auth/config') })
 
-export const useCatalogSummary = (refreshSec = 15) =>
+export const useCatalogSummary = (refreshSec = 15, profile?: number) =>
   useQuery({
-    queryKey: ['catalog-summary'],
-    queryFn: () => api.get<TierSummary[]>('/catalog/summary'),
+    queryKey: ['catalog-summary', profile],
+    queryFn: () => api.get<TierSummary[]>('/catalog/summary', { profile }),
     refetchInterval: refreshSec * 1000,
   })
 
@@ -118,6 +119,7 @@ export interface InventoryFilters {
   tier?: string
   department_id?: number
   pool_id?: string // id пула или 'none'
+  profile?: number // подходят под рум или технологию
   issues_only?: boolean
   include_archived?: boolean
   limit?: number
@@ -254,6 +256,45 @@ export function useAssignPool() {
       api.post<PoolAssignResult>('/admin/pools/assign', data),
     onSettled: invalidate,
   })
+}
+
+// ---------- Румы и технологии ----------
+
+/** Активные румы и технологии — для фильтров сотрудников */
+export const useProfiles = () =>
+  useQuery({ queryKey: ['profiles'], queryFn: () => api.get<Profile[]>('/profiles'), staleTime: 60_000 })
+
+export const useAdminProfiles = () =>
+  useQuery({ queryKey: ['admin', 'profiles'], queryFn: () => api.get<ProfileAdmin[]>('/admin/profiles') })
+
+export const useHardwareModels = () =>
+  useQuery({
+    queryKey: ['admin', 'hardware-models'],
+    queryFn: () => api.get<HardwareModels>('/admin/profiles/hardware-models'),
+    staleTime: Infinity,
+  })
+
+/** Профиль меняет и фильтры сотрудников, и счётчики подходящих ПК, поэтому сбрасываются все связанные запросы */
+function useInvalidateProfiles() {
+  const qc = useQueryClient()
+  return () =>
+    Promise.all(
+      ['profiles', 'admin', 'computers', 'catalog-summary', 'computer', 'fleet'].map((key) => qc.invalidateQueries({ queryKey: [key] })),
+    )
+}
+
+export function useSaveProfile() {
+  const invalidate = useInvalidateProfiles()
+  return useMutation({
+    mutationFn: ({ id, ...data }: ProfileSave & { id?: number }) =>
+      id ? api.patch<ProfileAdmin>(`/admin/profiles/${id}`, data) : api.post<ProfileAdmin>('/admin/profiles', data),
+    onSettled: invalidate,
+  })
+}
+
+export function useDeleteProfile() {
+  const invalidate = useInvalidateProfiles()
+  return useMutation({ mutationFn: (id: number) => api.del(`/admin/profiles/${id}`), onSettled: invalidate })
 }
 
 // ---------- Виртуалки ----------

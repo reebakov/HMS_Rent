@@ -12,7 +12,7 @@ from app.db.search import ilike_any
 from app.integrations.insight.factory import get_mapping
 from app.models import AssetEvent, Booking, BookingStatus, Computer, ComputerStatus, Department, SyncRun, Tier
 from app.schemas.admin import DepartmentUsage, InventoryBooking, InventoryRow, StatsOut, SyncRunOut, TierStat
-from app.services import runtime
+from app.services import profiles, runtime
 
 TIER_LABELS = {"weak": "Слабый", "medium": "Средний", "powerful": "Мощный", "vm": "Виртуальная"}
 STATUS_LABELS = {
@@ -65,6 +65,7 @@ async def list_inventory(
     tier: str | None = None,
     department_id: int | None = None,
     pool_id: str | None = None,  # id пула или "none" — ПК без пула
+    profile_id: int | None = None,  # подходят под рум или технологию
     issues_only: bool = False,
     include_archived: bool = False,
     limit: int | None = 100,
@@ -90,6 +91,8 @@ async def list_inventory(
         stmt = stmt.where(Computer.pool_id.is_(None))
     elif pool_id:
         stmt = stmt.where(Computer.pool_id == int(pool_id))
+    if profile_id:
+        stmt = stmt.where(Computer.id.in_(await profiles.fitting_ids(session, profile_id)))
     if q:
         stmt = stmt.where(ilike_any(
             q, Computer.name, Computer.hostname, Computer.insight_key, Computer.serial_number, Computer.cpu,

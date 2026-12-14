@@ -1,6 +1,6 @@
 import { Cloud, Cpu, Monitor, Zap, type LucideIcon } from 'lucide-react'
 import type { Tone } from '@/components/ui/badge'
-import type { ComputerStatus, ExecutorProblem, Tier, UserRole, VmStatus } from './types'
+import type { ComputerStatus, ExecutorProblem, Profile, ProfileKind, Tier, UserRole, VmStatus } from './types'
 
 // Всё, что связано с подписью категорий и статусов, — в одном месте
 
@@ -33,6 +33,25 @@ export const TIERS: Record<Tier, { label: string; short: string; hint: string; i
     icon: Cloud,
     accent: 'text-teal-700 bg-teal-500/10 dark:text-teal-300',
   },
+}
+
+export const PROFILE_KINDS: Record<ProfileKind, { label: string; plural: string }> = {
+  room: { label: 'Рум', plural: 'Румы' },
+  tech: { label: 'Технология', plural: 'Технологии' },
+}
+
+export const DISK_KINDS = { ssd: 'SSD', nvme: 'NVMe' } as const
+
+/** Требования профиля словами: «процессор не слабее i5-10400», «ОЗУ от 16 ГБ»… Пустые требования пропускаются */
+export function requirementLabels(p: Profile): string[] {
+  return [
+    p.min_cpu && `процессор не слабее ${p.min_cpu}`,
+    p.min_ram_gb && `ОЗУ от ${p.min_ram_gb} ГБ`,
+    p.min_gpu ? `видеокарта не слабее ${p.min_gpu}` : p.gpu_required && 'дискретная видеокарта',
+    p.min_disk_kind && `диск ${DISK_KINDS[p.min_disk_kind]} или быстрее`,
+    p.min_disk_gb && `диск от ${p.min_disk_gb} ГБ`,
+    p.min_score && `рейтинг от ${p.min_score}`,
+  ].filter((label): label is string => !!label)
 }
 
 export const TIER_ORDER: Tier[] = ['weak', 'medium', 'powerful', 'vm']

@@ -3,7 +3,7 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ComputerSheet } from './ComputerSheet'
 import { api } from '@/lib/api'
-import { failGetOnce, makeComputer, makeSession, renderWithProviders } from '@/test/helpers'
+import { failGetOnce, makeComputer, makeProfile, makeSession, renderWithProviders } from '@/test/helpers'
 import type { ComputerDetail } from '@/lib/types'
 
 vi.mock('@/lib/api', async (orig) => ({
@@ -20,6 +20,7 @@ const makeDetail = (over: Partial<ComputerDetail> = {}): ComputerDetail => ({
   ip_address: '10.1.2.3',
   note: null,
   attributes: { Manufacturer: 'Dell', 'Model': 'OptiPlex 7090' },
+  fits: [],
   ...over,
 })
 
@@ -38,15 +39,30 @@ beforeEach(() => {
   vi.mocked(api.get).mockReset()
   vi.mocked(api.get).mockImplementation(async (path: string) => {
     if (path === `/computers/${detail.id}`) return detail
+    if (path === '/profiles') return [makeProfile({ id: 1, name: 'PokerStars' }), makeProfile({ id: 2, kind: 'tech', name: 'Unity' })]
     throw new Error(`неожиданный GET ${path}`)
   })
 })
 
 describe('ComputerSheet', () => {
+  it('«Подходит для»: названия румов и технологий, под которые ПК подходит по железу', async () => {
+    detail = makeDetail({ fits: [2] })
+    setup()
+    const block = (await screen.findByText('Подходит для')).parentElement!
+    expect(within(block).getByText('Unity')).toBeInTheDocument()
+    expect(within(block).queryByText('PokerStars')).not.toBeInTheDocument()
+  })
+
+  it('не подходит ни под что — блока «Подходит для» нет', async () => {
+    setup()
+    await screen.findByText('PC-010')
+    expect(screen.queryByText('Подходит для')).not.toBeInTheDocument()
+  })
+
   it('computerId = null — панель закрыта, запрос не уходит', () => {
     setup(null)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(api.get).not.toHaveBeenCalled()
+    expect(api.get).not.toHaveBeenCalledWith(expect.stringContaining('/computers'))
   })
 
   it('пока данные грузятся — заголовок «Компьютер», без кнопки брони', () => {

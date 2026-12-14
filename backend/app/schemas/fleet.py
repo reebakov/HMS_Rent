@@ -17,3 +17,4 @@ class FleetMachine(ORMModel):
     os: str | None
     location: str
     status: str
+    fits: list[int] = []  # id румов и технологий, под которые ПК подходит по железу

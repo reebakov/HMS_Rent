@@ -24,7 +24,8 @@ from app.schemas.admin import (
 )
 from app.schemas.booking import BookingOut
 from app.schemas.department import DepartmentCreate, DepartmentOut, DepartmentUpdate
-from app.services import computers, departments, inventory, pools, sync_runs
+from app.schemas.profile import HardwareModels, ProfileAdminOut, ProfileSave
+from app.services import computers, departments, inventory, pools, profiles, sync_runs
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -47,6 +48,7 @@ async def inventory_list(
     tier: str | None = None,
     department_id: int | None = None,
     pool_id: str | None = Query(default=None, pattern=POOL_FILTER),
+    profile: int | None = None,
     issues_only: bool = False,
     include_archived: bool = False,
     limit: int = Query(100, ge=1, le=500),
@@ -54,7 +56,7 @@ async def inventory_list(
 ) -> InventoryPage:
     items, total = await inventory.list_inventory(
         session, q=q, status=status, tier=tier, department_id=department_id, pool_id=pool_id,
-        issues_only=issues_only, include_archived=include_archived, limit=limit, offset=offset,
+        profile_id=profile, issues_only=issues_only, include_archived=include_archived, limit=limit, offset=offset,
     )
     return InventoryPage(items=items, total=total)
 
@@ -81,6 +83,33 @@ async def computer_history(computer_id: int, _: AdminUser, session: DB) -> Compu
 @router.patch("/computers/{computer_id}", response_model=InventoryRow)
 async def update_computer(computer_id: int, data: ComputerAdminUpdate, admin: AdminUser, session: DB) -> InventoryRow:
     return await computers.update(session, admin, computer_id, data)
+
+
+# ---------- Румы и технологии ----------
+
+@router.get("/profiles", response_model=list[ProfileAdminOut])
+async def list_profiles(_: AdminUser, session: DB) -> list[ProfileAdminOut]:
+    return await profiles.list_profiles(session)
+
+
+@router.get("/profiles/hardware-models", response_model=HardwareModels)
+async def hardware_models(_: AdminUser) -> HardwareModels:
+    return profiles.models()
+
+
+@router.post("/profiles", response_model=ProfileAdminOut, status_code=201)
+async def create_profile(data: ProfileSave, _: AdminUser, session: DB) -> ProfileAdminOut:
+    return await profiles.create_profile(session, data)
+
+
+@router.patch("/profiles/{profile_id}", response_model=ProfileAdminOut)
+async def update_profile(profile_id: int, data: ProfileSave, _: AdminUser, session: DB) -> ProfileAdminOut:
+    return await profiles.update_profile(session, profile_id, data)
+
+
+@router.delete("/profiles/{profile_id}", status_code=204)
+async def delete_profile(profile_id: int, _: AdminUser, session: DB) -> None:
+    await profiles.delete_profile(session, profile_id)
 
 
 # ---------- Пулы выдачи ----------

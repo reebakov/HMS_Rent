@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { countByGroup, countByTier, matches, nextSort, NO_FILTERS, placeStats, sortMachines, statusGroup, type FleetSortKey } from './fleet'
+import { countByGroup, countByProfile, countByTier, matches, nextSort, NO_FILTERS, placeStats, sortMachines, statusGroup, type FleetSortKey } from './fleet'
 import type { FleetMachine } from './types'
 
 const m = (over: Partial<FleetMachine>): FleetMachine => ({
   id: 1, name: 'A1', tier: 'medium', power_score: 38, cpu: 'Intel Core i5', cpu_cores: 8, ram_gb: 16, storage: 'SSD 512 ГБ', storage_gb: 512, gpu: null,
-  os: 'Windows 11', location: 'Godzen', status: 'available', ...over,
+  os: 'Windows 11', location: 'Godzen', status: 'available', fits: [], ...over,
 })
 
 describe('statusGroup', () => {
@@ -38,6 +38,24 @@ describe('matches', () => {
     expect(matches(pc, f, 'place')).toBe(false) // статус не совпал
     expect(matches(pc, f, 'group')).toBe(false) // ЦОД не совпал
     expect(matches(pc, { ...NO_FILTERS, tier: 'weak' }, 'tier')).toBe(true)
+  })
+})
+
+describe('рум или технология', () => {
+  const pc = m({ fits: [3, 7] })
+
+  it('фильтр оставляет ПК, подходящие под выбранный профиль; пустой пропускает всех', () => {
+    expect(matches(pc, { ...NO_FILTERS, profile: '7' })).toBe(true)
+    expect(matches(pc, { ...NO_FILTERS, profile: '4' })).toBe(false)
+    expect(matches(m({}), NO_FILTERS)).toBe(true)
+  })
+
+  it('skip выключает профиль: счётчик профилей не зависит от выбранного профиля', () => {
+    expect(matches(pc, { ...NO_FILTERS, profile: '4' }, 'profile')).toBe(true)
+  })
+
+  it('countByProfile считает ПК по каждому профилю', () => {
+    expect(countByProfile([pc, m({ fits: [7] }), m({})])).toEqual({ 3: 1, 7: 2 })
   })
 })
 

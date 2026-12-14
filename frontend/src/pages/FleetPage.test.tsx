@@ -3,7 +3,7 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { FleetPage } from './FleetPage'
 import { api } from '@/lib/api'
-import { failGetOnce, renderWithProviders } from '@/test/helpers'
+import { failGetOnce, makeProfile, renderWithProviders } from '@/test/helpers'
 import type { FleetMachine } from '@/lib/types'
 
 vi.mock('@/lib/api', async (orig) => ({
@@ -13,21 +13,31 @@ vi.mock('@/lib/api', async (orig) => ({
 
 const pc = (over: Partial<FleetMachine>): FleetMachine => ({
   id: 1, name: 'A1', tier: 'powerful', power_score: 72, cpu: 'Intel Core i9', cpu_cores: 16, ram_gb: 64, storage: 'SSD 1 ТБ', storage_gb: 1024,
-  gpu: 'RTX 4090', os: 'Windows 11', location: 'Godzen', status: 'booked', ...over,
+  gpu: 'RTX 4090', os: 'Windows 11', location: 'Godzen', status: 'booked', fits: [], ...over,
 })
 
 const machines: FleetMachine[] = [
-  pc({}),
-  pc({ id: 2, name: 'A2', status: 'available', tier: 'weak', cpu: 'Intel Core i3', gpu: null }),
-  pc({ id: 3, name: 'A3', location: 'Sib', status: 'in_use', os: 'Ubuntu 22' }),
+  pc({ fits: [1, 2] }),
+  pc({ id: 2, name: 'A2', status: 'available', tier: 'weak', cpu: 'Intel Core i3', gpu: null, fits: [1] }),
+  pc({ id: 3, name: 'A3', location: 'Sib', status: 'in_use', os: 'Ubuntu 22', fits: [2] }),
   pc({ id: 4, name: 'A4', location: 'Sib', status: 'maintenance' }),
 ]
+
+let profiles: ReturnType<typeof makeProfile>[]
 
 const rows = () => screen.getAllByRole('row').slice(1).map((r) => within(r).getAllByRole('cell')[0].textContent)
 
 beforeEach(() => {
+  profiles = [
+    makeProfile({ id: 1, kind: 'room', name: 'PokerStars', min_ram_gb: 8 }),
+    makeProfile({ id: 2, kind: 'tech', name: 'Unity', min_ram_gb: 64 }),
+  ]
   vi.mocked(api.get).mockReset()
-  vi.mocked(api.get).mockResolvedValue(machines)
+  vi.mocked(api.get).mockImplementation(async (path: string) => {
+    if (path === '/fleet') return machines
+    if (path === '/profiles') return profiles
+    throw new Error(`неожиданный GET ${path}`)
+  })
 })
 
 describe('FleetPage', () => {
@@ -112,6 +122,32 @@ describe('FleetPage', () => {
     await user.click(tier.getByRole('button', { name: 'Слабый 1' }))
     expect(rows()).toEqual(['A2'])
     expect(tier.queryByRole('button', { name: /Виртуальная/ })).not.toBeInTheDocument()
+  })
+
+  it('румы и технологии: кнопки с числом подходящих ПК, выбор оставляет подходящие, повторный клик снимает', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<FleetPage />)
+    const room = within(await screen.findByRole('group', { name: 'Рум' }))
+    const tech = within(screen.getByRole('group', { name: 'Технология' }))
+    expect(room.getByRole('button', { name: 'PokerStars 2' })).toHaveAttribute('title', 'ОЗУ от 8 ГБ')
+    expect(tech.getByRole('button', { name: 'Unity 2' })).toBeInTheDocument()
+
+    await user.click(tech.getByRole('button', { name: 'Unity 2' }))
+    expect(rows()).toEqual(['A1', 'A3'])
+    expect(room.getByRole('button', { name: 'PokerStars 2' })).toBeInTheDocument() // свой фильтр счётчик не обнуляет
+
+    await user.click(tech.getByRole('button', { name: 'Unity 2' }))
+    expect(rows()).toEqual(['A1', 'A2', 'A3', 'A4'])
+  })
+
+  it('профиль учитывается в «Сбросить», группы без профилей не показываются', async () => {
+    const user = userEvent.setup()
+    profiles.splice(1) // остался один рум
+    renderWithProviders(<FleetPage />)
+    await user.click(await screen.findByRole('button', { name: 'PokerStars 2' }))
+    expect(screen.queryByRole('group', { name: 'Технология' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Сбросить' }))
+    expect(rows()).toEqual(['A1', 'A2', 'A3', 'A4'])
   })
 
   it('ничего не подошло — об этом написано, а не пустая таблица', async () => {

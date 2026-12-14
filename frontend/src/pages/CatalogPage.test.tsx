@@ -3,7 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { CatalogPage } from './CatalogPage'
 import { api } from '@/lib/api'
-import { failGetOnce, makeComputer, makeSession, renderWithProviders } from '@/test/helpers'
+import { failGetOnce, makeComputer, makeProfile, makeSession, renderWithProviders } from '@/test/helpers'
 import type { Computer, TierSummary } from '@/lib/types'
 
 vi.mock('@/lib/api', async (orig) => ({
@@ -26,15 +26,23 @@ const computerCalls = () =>
   vi.mocked(api.get).mock.calls.filter(([path]) => path === '/computers').map(([, query]) => query)
 const lastComputerQuery = () => computerCalls()[computerCalls().length - 1]
 
+let profiles: ReturnType<typeof makeProfile>[]
+const summaryCalls = () => vi.mocked(api.get).mock.calls.filter(([path]) => path === '/catalog/summary').map(([, query]) => query)
+
 let sdEnabled = false // карточка «Сборка по запросу» — только с подключённым Service Desk
 
 beforeEach(() => {
   sdEnabled = false
+  profiles = [
+    makeProfile({ id: 1, name: 'PokerStars', min_ram_gb: 16, gpu_required: true }),
+    makeProfile({ id: 2, kind: 'tech', name: 'Unity' }),
+  ]
   computers = [makeComputer({ id: 1, name: 'PC-001' }), makeComputer({ id: 2, name: 'PC-002' }), makeComputer({ id: 3, name: 'PC-003' })]
   vi.mocked(api.get).mockReset()
   vi.mocked(api.get).mockImplementation(async (path: string) => {
     if (path === '/catalog/summary') return summary
     if (path === '/computers') return computers
+    if (path === '/profiles') return profiles
     if (path === '/departments') return []
     if (path === '/vms/options') return { enabled: false, reason: null }
     if (path === '/requests/config') return { enabled: sdEnabled }
@@ -44,6 +52,47 @@ beforeEach(() => {
 })
 
 describe('CatalogPage', () => {
+  it('рум или технология: выбор уходит в список и счётчики категорий, под заголовком — требования', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<CatalogPage />)
+    await screen.findByText('PC-001')
+    const select = await screen.findByRole('combobox', { name: 'Рум или технология' })
+    expect(within(select).getByRole('group', { name: 'Румы' })).toBeInTheDocument()
+    expect(within(select).getByRole('group', { name: 'Технологии' })).toBeInTheDocument()
+
+    await user.selectOptions(select, 'PokerStars')
+
+    await waitFor(() => expect(lastComputerQuery()).toMatchObject({ profile: 1 }))
+    expect(summaryCalls()).toContainEqual({ profile: 1 })
+    expect(await screen.findByText('PokerStars:')).toBeInTheDocument()
+    expect(screen.getByText('ОЗУ от 16 ГБ, дискретная видеокарта')).toBeInTheDocument()
+
+    await user.selectOptions(select, 'Любой рум и технология')
+    await waitFor(() => expect(lastComputerQuery()?.profile).toBeUndefined())
+    expect(screen.queryByText('PokerStars:')).not.toBeInTheDocument()
+  })
+
+  it('профиль из адресной строки применяется', async () => {
+    renderWithProviders(<CatalogPage />, { route: '/?profile=2' })
+    await screen.findByText('PC-001')
+    expect(lastComputerQuery()).toMatchObject({ profile: 2 })
+    expect(await screen.findByText('Unity:')).toBeInTheDocument()
+    expect(screen.getByText('требований нет')).toBeInTheDocument()
+  })
+
+  it('неизвестный профиль в ссылке не ломает каталог: запрос без профиля', async () => {
+    renderWithProviders(<CatalogPage />, { route: '/?profile=99' })
+    await screen.findByText('PC-001')
+    await waitFor(() => expect(lastComputerQuery()?.profile).toBeUndefined())
+  })
+
+  it('профилей нет — выбора рума в фильтрах нет', async () => {
+    profiles = []
+    renderWithProviders(<CatalogPage />)
+    await screen.findByText('PC-001')
+    expect(screen.queryByRole('combobox', { name: 'Рум или технология' })).not.toBeInTheDocument()
+  })
+
   it('по умолчанию запрашивает категорию «Средние» и рисует список с счётчиком', async () => {
     renderWithProviders(<CatalogPage />)
     expect(await screen.findByText('PC-001')).toBeInTheDocument()
