@@ -30,25 +30,42 @@ const executorNav: NavItem[] = [
   { to: '/problems', label: 'Проблемы по заказам', icon: LifeBuoy },
 ]
 
-const adminNav: NavItem[] = [
-  { to: '/admin', label: 'Обзор', icon: BarChart3 },
-  { to: '/admin/inventory', label: 'Инвентаризация', icon: Boxes },
-  { to: '/admin/pools', label: 'Пулы выдачи', icon: Layers },
-  { to: '/admin/profiles', label: 'Румы и технологии', icon: Gamepad2 },
-  { to: '/admin/journal', label: 'Журнал выдачи', icon: ArrowLeftRight },
-  { to: '/admin/overdue', label: 'Сроки аренды', icon: AlarmClock },
-  { to: '/admin/vms', label: 'Виртуалки', icon: Cloud },
-  { to: '/admin/people', label: 'Сотрудники и отделы', icon: Users },
-  { to: '/admin/events', label: 'Логи системы', icon: Activity },
-  { to: '/admin/sync', label: 'Синхронизация', icon: RefreshCw },
-  { to: '/admin/tokens', label: 'API-токены', icon: KeyRound },
-  { to: '/admin/settings', label: 'Настройки', icon: Settings },
+// Пунктов много, поэтому админка разбита на группы по смыслу
+const adminNav: { caption: string; items: NavItem[] }[] = [
+  {
+    caption: 'Парк',
+    items: [
+      { to: '/admin', label: 'Обзор', icon: BarChart3 },
+      { to: '/admin/inventory', label: 'Инвентаризация', icon: Boxes },
+      { to: '/admin/pools', label: 'Пулы выдачи', icon: Layers },
+      { to: '/admin/profiles', label: 'Румы и технологии', icon: Gamepad2 },
+    ],
+  },
+  {
+    caption: 'Аренда',
+    items: [
+      { to: '/admin/overdue', label: 'Сроки аренды', icon: AlarmClock },
+      { to: '/admin/journal', label: 'Журнал выдачи', icon: ArrowLeftRight },
+      { to: '/admin/vms', label: 'Виртуалки', icon: Cloud },
+    ],
+  },
+  {
+    caption: 'Система',
+    items: [
+      { to: '/admin/people', label: 'Сотрудники и отделы', icon: Users },
+      { to: '/admin/sync', label: 'Синхронизация', icon: RefreshCw },
+      { to: '/admin/events', label: 'Логи системы', icon: Activity },
+      { to: '/admin/tokens', label: 'API-токены', icon: KeyRound },
+      { to: '/admin/settings', label: 'Настройки', icon: Settings },
+    ],
+  },
 ]
 
-function NavGroup({ title, items, onNavigate }: { title?: string; items: NavItem[]; onNavigate: () => void }) {
+function NavGroup({ title, caption, items, onNavigate }: { title?: string; caption?: string; items: NavItem[]; onNavigate: () => void }) {
   return (
     <div className="space-y-0.5">
       {title && <p className="px-3 pb-2 pt-5 text-[11px] font-semibold uppercase tracking-wider text-sidebar-muted">{title}</p>}
+      {caption && <p className="px-3 pb-1 pt-3 text-xs text-sidebar-muted/70">{caption}</p>}
       {items.map(({ to, label, icon: Icon, badge, tour }) => (
         <NavLink
           key={to}
@@ -149,11 +166,17 @@ export function AppShell() {
           <NavGroup title="Исполнитель" items={executorNav.map((i) => ({ ...i, badge: i.to === '/executor' ? waitingCount : problemsCount }))} onNavigate={closeMenu} />
         )}
         {isAdmin && (
-          <NavGroup
-            title="Администрирование"
-            items={adminNav.map((i) => (i.to === '/admin/overdue' ? { ...i, badge: deadlinesCount } : i))}
-            onNavigate={closeMenu}
-          />
+          <>
+            {adminNav.map((group, n) => (
+              <NavGroup
+                key={group.caption}
+                title={n === 0 ? 'Администрирование' : undefined}
+                caption={group.caption}
+                items={group.items.map((i) => (i.to === '/admin/overdue' ? { ...i, badge: deadlinesCount } : i))}
+                onNavigate={closeMenu}
+              />
+            ))}
+          </>
         )}
       </nav>
 
