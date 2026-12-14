@@ -18,9 +18,9 @@ const pc = (over: Partial<FleetMachine>): FleetMachine => ({
 
 const machines: FleetMachine[] = [
   pc({ fits: [1, 2] }),
-  pc({ id: 2, name: 'A2', status: 'available', tier: 'weak', cpu: 'Intel Core i3', gpu: null, fits: [1] }),
-  pc({ id: 3, name: 'A3', location: 'Sib', status: 'in_use', os: 'Ubuntu 22', fits: [2] }),
-  pc({ id: 4, name: 'A4', location: 'Sib', status: 'maintenance' }),
+  pc({ id: 2, name: 'A2', status: 'available', tier: 'weak', power_score: 24, ram_gb: 16, cpu: 'Intel Core i3', gpu: null, fits: [1] }),
+  pc({ id: 3, name: 'A3', location: 'Sib', status: 'in_use', power_score: 40, ram_gb: 32, os: 'Ubuntu 22', fits: [2] }),
+  pc({ id: 4, name: 'A4', location: 'Sib', status: 'maintenance', power_score: null }),
 ]
 
 let profiles: ReturnType<typeof makeProfile>[]
@@ -148,6 +148,44 @@ describe('FleetPage', () => {
     expect(screen.queryByRole('group', { name: 'Технология' })).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Сбросить' }))
     expect(rows()).toEqual(['A1', 'A2', 'A3', 'A4'])
+  })
+
+  it('графики железа: среднее и медиана рейтинга — весь парк и по ЦОДам, ПК без значения не считаются', async () => {
+    renderWithProviders(<FleetPage />)
+    const mean = within(await screen.findByRole('region', { name: 'Рейтинг: среднее' }))
+    const med = within(screen.getByRole('region', { name: 'Рейтинг: медиана' }))
+    expect(mean.getByText('Весь парк').closest('li')).toHaveTextContent('45,3') // (72 + 24 + 40) / 3
+    expect(med.getByText('Весь парк').closest('li')).toHaveTextContent('40')
+    expect(mean.getByText('Godzen').closest('li')).toHaveTextContent('48')
+    expect(med.getByText('Sib').closest('li')).toHaveTextContent('40') // у A4 рейтинга нет
+  })
+
+  it('графики: показатели выбираются несколько, последний не снимается, фильтры сужают выборку, но ЦОДы остаются', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<FleetPage />)
+    const metric = within(await screen.findByRole('group', { name: 'Показатели' }))
+    expect(screen.queryByRole('region', { name: 'ОЗУ: медиана' })).not.toBeInTheDocument()
+    await user.click(metric.getByRole('button', { name: 'ОЗУ' }))
+    expect(screen.getByRole('region', { name: 'Рейтинг: медиана' })).toBeInTheDocument() // рейтинг остался
+    const med = () => within(screen.getByRole('region', { name: 'ОЗУ: медиана' }))
+    expect(med().getByText('Весь парк').closest('li')).toHaveTextContent('48 ГБ') // 64, 16, 32, 64
+
+    await user.click(metric.getByRole('button', { name: 'Рейтинг' }))
+    expect(screen.queryByRole('region', { name: 'Рейтинг: медиана' })).not.toBeInTheDocument()
+    await user.click(metric.getByRole('button', { name: 'ОЗУ' })) // единственный показатель не снимается
+    expect(metric.getByRole('button', { name: 'ОЗУ' })).toHaveAttribute('aria-pressed', 'true')
+
+    await user.click(within(screen.getByRole('group', { name: 'Статус' })).getByRole('button', { name: 'Свободны 1' }))
+    expect(med().getByText('Весь парк').closest('li')).toHaveTextContent('16 ГБ')
+    await user.click(within(screen.getByRole('group', { name: 'ЦОД' })).getByRole('button', { name: /Sib/ }))
+    expect(med().getByText('Godzen')).toBeInTheDocument()
+  })
+
+  it('графики: нет данных по показателю — об этом написано', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<FleetPage />)
+    await user.type(await screen.findByLabelText('Поиск по парку'), 'A4')
+    expect(screen.getByText('Нет данных по этому показателю')).toBeInTheDocument()
   })
 
   it('ничего не подошло — об этом написано, а не пустая таблица', async () => {

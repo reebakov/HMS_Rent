@@ -123,3 +123,46 @@ export function nextSort(current: FleetSort | null, key: FleetSortKey): FleetSor
   if (current?.key !== key) return { key, dir: 'asc' }
   return current.dir === 'asc' ? { key, dir: 'desc' } : null
 }
+
+/** Показатели железа для графиков «среднее» и «медиана»; ПК без значения в расчёт не входят */
+export type MetricKey = 'power' | 'ram' | 'cores' | 'disk'
+
+export const METRICS: Record<MetricKey, { label: string; unit: string; value: (m: FleetMachine) => number | null }> = {
+  power: { label: 'Рейтинг', unit: '', value: (m) => m.power_score },
+  ram: { label: 'ОЗУ', unit: 'ГБ', value: (m) => m.ram_gb },
+  cores: { label: 'Ядра', unit: '', value: (m) => m.cpu_cores },
+  disk: { label: 'Диск', unit: 'ГБ', value: (m) => m.storage_gb },
+}
+
+export interface MetricStat {
+  label: string // ЦОД или «Весь парк»
+  count: number // у скольких ПК показатель известен
+  mean: number
+  median: number
+}
+
+export const ALL_FLEET = 'Весь парк'
+
+function median(sorted: number[]): number {
+  const mid = sorted.length >> 1
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2
+}
+
+function stat(label: string, values: number[]): MetricStat | null {
+  if (!values.length) return null
+  const sorted = [...values].sort((a, b) => a - b)
+  return { label, count: values.length, mean: values.reduce((n, v) => n + v, 0) / values.length, median: median(sorted) }
+}
+
+/** Среднее и медиана показателя: сначала весь парк, затем каждый ЦОД (порядок появления); без данных строки нет */
+export function metricStats(machines: FleetMachine[], key: MetricKey): MetricStat[] {
+  const byPlace = new Map<string, number[]>()
+  const all: number[] = []
+  for (const m of machines) {
+    const v = METRICS[key].value(m)
+    if (v === null) continue
+    all.push(v)
+    byPlace.set(m.location, [...(byPlace.get(m.location) ?? []), v])
+  }
+  return [stat(ALL_FLEET, all), ...[...byPlace].map(([place, values]) => stat(place, values))].filter((s): s is MetricStat => s !== null)
+}
