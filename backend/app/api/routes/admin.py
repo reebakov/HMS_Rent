@@ -4,7 +4,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import Response
 
-from app.api.deps import DB, AdminUser
+from app.api.deps import DB, PanelUser
 from app.core import clock
 from app.models import Booking, Department, Pool, SyncRun
 from app.schemas.admin import (
@@ -36,7 +36,7 @@ POOL_FILTER = r"^(none|\d+)$"  # id пула или «none» — ПК вне п�
 # ---------- Сводка и инвентаризация ----------
 
 @router.get("/stats", response_model=StatsOut)
-async def stats(_: AdminUser, session: DB) -> StatsOut:
+async def stats(_: PanelUser, session: DB) -> StatsOut:
     return await inventory.get_stats(session)
 
 
@@ -62,7 +62,7 @@ Filters = Annotated[dict, Depends(inventory_filters)]
 
 @router.get("/inventory", response_model=InventoryPage)
 async def inventory_list(
-    _: AdminUser,
+    _: PanelUser,
     session: DB,
     filters: Filters,
     limit: int = Query(100, ge=1, le=500),
@@ -73,7 +73,7 @@ async def inventory_list(
 
 
 @router.get("/inventory/export")
-async def inventory_export(_: AdminUser, session: DB, filters: Filters) -> Response:
+async def inventory_export(_: PanelUser, session: DB, filters: Filters) -> Response:
     rows, _total = await inventory.list_inventory(session, **filters, limit=None)
     filename = f"inventory_{clock.today():%Y-%m-%d}.csv"
     return Response(
@@ -84,66 +84,66 @@ async def inventory_export(_: AdminUser, session: DB, filters: Filters) -> Respo
 
 
 @router.get("/computers/{computer_id}", response_model=ComputerHistoryOut)
-async def computer_history(computer_id: int, _: AdminUser, session: DB) -> ComputerHistoryOut:
+async def computer_history(computer_id: int, _: PanelUser, session: DB) -> ComputerHistoryOut:
     return await computers.get_history(session, computer_id)
 
 
 @router.patch("/computers/{computer_id}", response_model=InventoryRow)
-async def update_computer(computer_id: int, data: ComputerAdminUpdate, admin: AdminUser, session: DB) -> InventoryRow:
+async def update_computer(computer_id: int, data: ComputerAdminUpdate, admin: PanelUser, session: DB) -> InventoryRow:
     return await computers.update(session, admin, computer_id, data)
 
 
 # ---------- Румы и технологии ----------
 
 @router.get("/profiles", response_model=list[ProfileAdminOut])
-async def list_profiles(_: AdminUser, session: DB) -> list[ProfileAdminOut]:
+async def list_profiles(_: PanelUser, session: DB) -> list[ProfileAdminOut]:
     return await profiles.list_profiles(session)
 
 
 @router.get("/profiles/hardware-models", response_model=HardwareModels)
-async def hardware_models(_: AdminUser) -> HardwareModels:
+async def hardware_models(_: PanelUser) -> HardwareModels:
     return profiles.models()
 
 
 @router.post("/profiles", response_model=ProfileAdminOut, status_code=201)
-async def create_profile(data: ProfileSave, _: AdminUser, session: DB) -> ProfileAdminOut:
+async def create_profile(data: ProfileSave, _: PanelUser, session: DB) -> ProfileAdminOut:
     return await profiles.create_profile(session, data)
 
 
 @router.patch("/profiles/{profile_id}", response_model=ProfileAdminOut)
-async def update_profile(profile_id: int, data: ProfileSave, _: AdminUser, session: DB) -> ProfileAdminOut:
+async def update_profile(profile_id: int, data: ProfileSave, _: PanelUser, session: DB) -> ProfileAdminOut:
     return await profiles.update_profile(session, profile_id, data)
 
 
 @router.delete("/profiles/{profile_id}", status_code=204)
-async def delete_profile(profile_id: int, _: AdminUser, session: DB) -> None:
+async def delete_profile(profile_id: int, _: PanelUser, session: DB) -> None:
     await profiles.delete_profile(session, profile_id)
 
 
 # ---------- Пулы выдачи ----------
 
 @router.get("/pools", response_model=list[PoolOut])
-async def list_pools(_: AdminUser, session: DB) -> list[PoolOut]:
+async def list_pools(_: PanelUser, session: DB) -> list[PoolOut]:
     return await pools.list_pools(session)
 
 
 @router.post("/pools", response_model=PoolOut, status_code=201)
-async def create_pool(data: PoolSave, _: AdminUser, session: DB) -> Pool:
+async def create_pool(data: PoolSave, _: PanelUser, session: DB) -> Pool:
     return await pools.create_pool(session, data)
 
 
 @router.patch("/pools/{pool_id}", response_model=PoolOut)
-async def update_pool(pool_id: int, data: PoolSave, _: AdminUser, session: DB) -> PoolOut:
+async def update_pool(pool_id: int, data: PoolSave, _: PanelUser, session: DB) -> PoolOut:
     return await pools.update_pool(session, pool_id, data)
 
 
 @router.delete("/pools/{pool_id}", status_code=204)
-async def delete_pool(pool_id: int, _: AdminUser, session: DB) -> None:
+async def delete_pool(pool_id: int, _: PanelUser, session: DB) -> None:
     await pools.delete_pool(session, pool_id)
 
 
 @router.post("/pools/assign", response_model=PoolAssignResult)
-async def assign_to_pool(data: PoolAssign, admin: AdminUser, session: DB) -> dict:
+async def assign_to_pool(data: PoolAssign, admin: PanelUser, session: DB) -> dict:
     return await pools.assign(session, admin, data.pool_id, computer_ids=data.computer_ids, names=data.names)
 
 
@@ -151,7 +151,7 @@ async def assign_to_pool(data: PoolAssign, admin: AdminUser, session: DB) -> dic
 
 @router.get("/bookings", response_model=list[BookingOut])
 async def journal(
-    _: AdminUser,
+    _: PanelUser,
     session: DB,
     status: str | None = None,
     department_id: int | None = None,
@@ -166,7 +166,7 @@ async def journal(
 
 @router.get("/events", response_model=EventPage)
 async def events(
-    _: AdminUser, session: DB, 
+    _: PanelUser, session: DB, 
     limit: int = Query(50, ge=1, le=500), offset: int = Query(0, ge=0),
     event_type: str | None = None,
     date_from: date | None = None,
@@ -183,27 +183,27 @@ async def events(
 # ---------- Отделы ----------
 
 @router.get("/departments", response_model=list[DepartmentUsage])
-async def departments_usage(_: AdminUser, session: DB) -> list[DepartmentUsage]:
+async def departments_usage(_: PanelUser, session: DB) -> list[DepartmentUsage]:
     return await inventory.department_usage(session)
 
 
 @router.post("/departments", response_model=DepartmentOut, status_code=201)
-async def create_department(data: DepartmentCreate, _: AdminUser, session: DB) -> Department:
+async def create_department(data: DepartmentCreate, _: PanelUser, session: DB) -> Department:
     return await departments.create(session, data)
 
 
 @router.patch("/departments/{department_id}", response_model=DepartmentOut)
-async def update_department(department_id: int, data: DepartmentUpdate, _: AdminUser, session: DB) -> Department:
+async def update_department(department_id: int, data: DepartmentUpdate, _: PanelUser, session: DB) -> Department:
     return await departments.update(session, department_id, data)
 
 
 # ---------- Синхронизация с Insight ----------
 
 @router.get("/sync", response_model=SyncInfoOut)
-async def sync_info(_: AdminUser, session: DB) -> SyncInfoOut:
+async def sync_info(_: PanelUser, session: DB) -> SyncInfoOut:
     return await sync_runs.get_info(session)
 
 
 @router.post("/sync", response_model=SyncRunOut)
-async def sync_now(_: AdminUser, session: DB) -> SyncRun:
+async def sync_now(_: PanelUser, session: DB) -> SyncRun:
     return await sync_runs.run_now(session)

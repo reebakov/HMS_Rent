@@ -117,7 +117,16 @@ describe('AppShell: меню по роли', () => {
     expect(order.slice(from('Система'))).toEqual(['Система', 'Сотрудники и отделы', 'Синхронизация', 'Логи системы', 'API-токены', 'Настройки'])
   })
 
-  it('исполнитель видит блок «Исполнитель» со счётчиком неподготовленных ПК, но не админку', async () => {
+  it('исполнителю открыта админка, кроме API-токенов', async () => {
+    session = makeSession({ role: 'executor' })
+    mountShell()
+    expect(screen.getByText('Администрирование')).toBeInTheDocument()
+    for (const label of ADMIN_LINKS.filter((l) => l !== 'API-токены')) expect(screen.getByRole('link', { name: label })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'API-токены' })).not.toBeInTheDocument()
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/admin/overdue')) // счётчик «Сроков аренды» считается и у исполнителя
+  })
+
+  it('исполнитель видит блок «Исполнитель» со счётчиком неподготовленных ПК', async () => {
     session = makeSession({ role: 'executor' })
     executorOrders = [order(1, false), order(2, false), order(3, true)]
     mountShell()
@@ -125,7 +134,6 @@ describe('AppShell: меню по роли', () => {
     const link = screen.getByRole('link', { name: /Задачи исполнителя/ })
     expect(link).toHaveAttribute('href', '/executor')
     await waitFor(() => expect(within(link).getByText('2')).toBeInTheDocument())
-    expect(screen.queryByText('Администрирование')).not.toBeInTheDocument()
     expect(screen.getByText(/исполнитель$/)).toBeInTheDocument()
   })
 

@@ -42,6 +42,8 @@ ALL = _all_routes()
 PROTECTED = [r for r in ALL if r not in ANON_OK]
 ADMIN = [r for r in PROTECTED if r[1].startswith(f"{P}/admin")]
 EXECUTOR = [r for r in PROTECTED if r[1].startswith(f"{P}/executor")]
+ADMIN_ONLY = [r for r in ADMIN if r[1].startswith(f"{P}/admin/tokens")]  # токены работают только у владельца-администратора
+PANEL = [r for r in ADMIN if r not in ADMIN_ONLY]  # остальная админка открыта и исполнителям
 EMPLOYEE = [r for r in PROTECTED if r not in ADMIN and r not in EXECUTOR]
 
 
@@ -56,7 +58,7 @@ def _ids(routes):
 
 def test_route_discovery_sanity():
     """Страховка от пустой параметризации и от устаревших записей белого списка."""
-    assert len(ADMIN) >= 20 and len(EMPLOYEE) >= 8 and len(EXECUTOR) >= 3
+    assert len(ADMIN) >= 20 and len(EMPLOYEE) >= 8 and len(EXECUTOR) >= 3 and len(ADMIN_ONLY) == 3
     assert ANON_OK <= set(ALL), f"в белом списке нет таких маршрутов: {ANON_OK - set(ALL)}"
     # все admin-эндпоинты живут под /admin: нет «админских» ручек вне префикса
     assert not [p for _, p in EMPLOYEE if "/admin" in p]
@@ -90,10 +92,22 @@ async def test_executor_allowed_on_executor_and_regular_routes(client, login, ma
     assert (await _call(client, method, path)).status_code not in (401, 403)
 
 
-@pytest.mark.parametrize("method,path", ADMIN, ids=_ids(ADMIN))
-async def test_executor_gets_403_on_admin_routes(client, login, make_user, method, path):
+@pytest.mark.parametrize("method,path", ADMIN_ONLY, ids=_ids(ADMIN_ONLY))
+async def test_executor_gets_403_on_admin_only_routes(client, login, make_user, method, path):
     login(await make_user("worker", role=UserRole.executor.value))
     assert (await _call(client, method, path)).status_code == 403
+
+
+@pytest.mark.parametrize("method,path", PANEL, ids=_ids(PANEL))
+async def test_executor_allowed_on_admin_panel_routes(client, login, make_user, method, path):
+    login(await make_user("worker", role=UserRole.executor.value))
+    assert (await _call(client, method, path)).status_code not in (401, 403)
+
+
+async def test_executor_cannot_view_as_employee(client, login, make_user, api):
+    emp = await make_user("emp")
+    login(await make_user("worker", role=UserRole.executor.value))
+    assert (await client.post(api("/auth/view-as"), json={"user_id": emp.id})).status_code == 403
 
 
 @pytest.mark.parametrize("method,path", EMPLOYEE, ids=_ids(EMPLOYEE))

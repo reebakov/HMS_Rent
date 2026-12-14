@@ -125,7 +125,7 @@ export function EmployeesTab() {
                     </td>
                     <td className="px-4 py-3 text-muted-foreground">{u.last_login_at ? formatRelative(u.last_login_at) : 'ещё не входил'}</td>
                     <td className="px-4 py-3 text-right">
-                      {u.is_active && u.id !== me.id && (
+                      {me.role === 'admin' && u.is_active && u.id !== me.id && ( // режим просмотра — только у администратора
                         <Button size="sm" variant="ghost" title="Посмотреть портал так, как его видит этот сотрудник (только просмотр)" onClick={() => openAs(u)}>
                           <Eye className="h-3.5 w-3.5" />
                           Открыть как пользователь

@@ -164,7 +164,8 @@ async def test_roles_do_not_leak(client, login, api, world):
     assert (await client.get(api("/executor/orders"))).status_code == 403  # сотрудник — не исполнитель
     assert (await client.get(api("/admin/stats"))).status_code == 403
     login(world.executor)
-    assert (await client.get(api("/admin/stats"))).status_code == 403  # исполнитель — не администратор
+    assert (await client.get(api("/admin/stats"))).status_code == 200  # админ-панель открыта исполнителю
+    assert (await client.get(api("/admin/tokens"))).status_code == 403  # а токены и режим просмотра — только администратору
     assert (await client.get(api("/executor/orders"))).status_code == 200
     login(world.admin)
     assert (await client.get(api("/executor/orders"))).status_code == 200  # администратору раздел доступен

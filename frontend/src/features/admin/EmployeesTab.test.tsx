@@ -8,8 +8,9 @@ import { failGetOnce, renderWithProviders } from '@/test/helpers'
 import type { AdminUserRow } from '@/lib/types'
 
 const viewAs = vi.fn()
+let role = 'admin' // кто смотрит страницу; в списке он второй
 vi.mock('@/auth/AuthProvider', () => ({
-  useSession: () => ({ user: { id: 2 } }), // администратор — второй в списке
+  useSession: () => ({ user: { id: 2, role } }),
   useAuth: () => ({ viewAs }),
 }))
 vi.mock('@/lib/api', async (orig) => ({
@@ -30,6 +31,7 @@ const departments = [
 let users: AdminUserRow[]
 
 beforeEach(() => {
+  role = 'admin'
   users = [
     makeUser(),
     makeUser({ id: 2, username: 'admin', display_name: 'Админ', email: null, auth_source: 'local', role: 'admin', department: null }),
@@ -51,6 +53,14 @@ beforeEach(() => {
 const rowOf = (name: string) => screen.getByText(name).closest('tr') as HTMLElement
 
 describe('EmployeesTab: «Открыть как пользователь»', () => {
+  it('исполнителю кнопки нет: режим просмотра только у администратора', async () => {
+    role = 'executor'
+    renderWithProviders(<EmployeesTab />)
+    await screen.findByText('Иван Иванов')
+    expect(screen.queryByRole('button', { name: 'Открыть как пользователь' })).not.toBeInTheDocument()
+    expect(within(rowOf('Иван Иванов')).getByRole('button', { name: 'Заблокировать' })).toBeInTheDocument()
+  })
+
   it('кнопка есть у чужих активных сотрудников, нет у себя и у заблокированных', async () => {
     renderWithProviders(<EmployeesTab />)
     await screen.findByText('Иван Иванов')

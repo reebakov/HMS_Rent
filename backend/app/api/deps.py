@@ -82,6 +82,13 @@ async def require_admin(user: Annotated[User, Depends(get_current_user)]) -> Use
     return user
 
 
+async def require_panel(user: Annotated[User, Depends(get_current_user)]) -> User:
+    """Админ-панель открыта администраторам и исполнителям; токены и режим просмотра — только администраторам (AdminUser)."""
+    if not user.is_executor:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Нужны права администратора или исполнителя")
+    return user
+
+
 async def require_executor(user: Annotated[User, Depends(get_current_user)]) -> User:
     if not user.is_executor:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Нужны права исполнителя")
@@ -90,4 +97,5 @@ async def require_executor(user: Annotated[User, Depends(get_current_user)]) -> 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
 AdminUser = Annotated[User, Depends(require_admin)]
+PanelUser = Annotated[User, Depends(require_panel)]
 ExecutorUser = Annotated[User, Depends(require_executor)]
