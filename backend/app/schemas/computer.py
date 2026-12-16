@@ -36,6 +36,11 @@ class ComputerDetail(ComputerOut):
     fits: list[int] = []  # id румов и технологий, под которые ПК подходит по железу
 
 
+class CpuOption(BaseModel):
+    name: str
+    available: int  # свободных ПК с этим процессором
+
+
 class TierSummary(BaseModel):
     tier: str
     available: int

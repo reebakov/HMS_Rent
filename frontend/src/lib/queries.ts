@@ -5,7 +5,7 @@ import { api } from './api'
 import type {
   Booking, BookingBatchCreate, BookingBatchOut, BookingCreate, BookingExtend, Computer, ComputerDetail, ComputerHistory, Department, DepartmentUsage,
   AdminUserRow, ApiToken, ApiTokenCreated, AppSettings, AuthConfig, InventoryPage, InventoryRow, Pool, PoolAssignResult, Profile, ProfileAdmin, ProfileSave, HardwareModels, Stats, SyncInfo, SyncRun,
-  Tier, TierSummary, Vm, VmCreate, VmOptions, ServiceRequest, OverdueItem, SyncRunDetails, EventPage, ExtensionOut, RequestDetail, VsphereCheck, TermRequestOut, OrderOptions, BuildCreate,
+  Tier, TierSummary, CpuOption, Vm, VmCreate, VmOptions, ServiceRequest, OverdueItem, SyncRunDetails, EventPage, ExtensionOut, RequestDetail, VsphereCheck, TermRequestOut, OrderOptions, BuildCreate,
   ClusterCapacity, FleetMachine, IdleServers, VmNumbers, NotificationList, ExecutorBuild, ExecutorBuildIssue, ExternalRental, NormInfo, PoolShort, ExecutorDiagnostic, ExecutorOrder, ExecutorProblem, ExecutorReject, ExecutorResult, ExecutorVm, ExecutorVmReject, ProblemTransition, Replacement,
 } from './types'
 
@@ -14,6 +14,7 @@ export interface ComputerFilters {
   q?: string
   min_ram?: number
   gpu?: 'discrete' | 'integrated' // дискретная или встроенная видеокарта (нет карты — встроенная)
+  cpu?: string // модель процессора, как в списке «Процессор»
   profile?: number // подходят под рум или технологию
   sort?: 'name' | 'power_desc' | 'power_asc'
 }
@@ -24,6 +25,16 @@ export const useCatalogSummary = (refreshSec = 15, profile?: number) =>
   useQuery({
     queryKey: ['catalog-summary', profile],
     queryFn: () => api.get<TierSummary[]>('/catalog/summary', { profile }),
+    refetchInterval: refreshSec * 1000,
+  })
+
+/** Процессоры свободных ПК категории (и рума) со счётчиками — варианты фильтра «Процессор»; у ВМ процессора нет */
+export const useCatalogCpus = (tier: Tier, profile?: number, refreshSec = 15) =>
+  useQuery({
+    queryKey: ['catalog-cpus', tier, profile],
+    queryFn: () => api.get<CpuOption[]>('/catalog/cpus', { tier, profile }),
+    enabled: tier !== 'vm',
+    placeholderData: (prev) => prev,
     refetchInterval: refreshSec * 1000,
   })
 
@@ -61,7 +72,7 @@ function useInvalidateAll() {
   const qc = useQueryClient()
   return () =>
     Promise.all(
-      ['computers', 'catalog-summary', 'my-bookings', 'computer', 'admin'].map((key) =>
+      ['computers', 'catalog-summary', 'catalog-cpus', 'my-bookings', 'computer', 'admin'].map((key) =>
         qc.invalidateQueries({ queryKey: [key] }),
       ),
     )

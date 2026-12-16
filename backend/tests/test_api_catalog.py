@@ -169,6 +169,78 @@ async def test_gpu_kind_patterns_come_from_settings(client, gpus, api, monkeypat
     assert await _names(client, api, gpu="integrated") == ["G1", "G6", "G7"]
 
 
+@pytest.fixture
+async def cpus(make_pool, make_computer, make_user, login):
+    pool = await make_pool("Cpus")
+    for name, cpu, tier, status in [
+        ("C1", "Intel Core i5-9400", "medium", "available"), ("C2", "Intel Core i5-9400 ", "medium", "available"),
+        ("C3", "Intel Core i5-9400", "medium", "booked"), ("C4", "Intel Core i7-8700", "powerful", "available"),
+        ("C5", "Intel Xeon E5-2640 0", "medium", "available"), ("C6", "Intel Core i5-10400", "medium", "available"),
+    ]:
+        await make_computer(name, ram_gb=16, tier=tier, cpu=cpu, pool=pool, status=status)
+    login(await make_user("emp"))
+
+
+@pytest.mark.parametrize("cpu, expected", [
+    ("Intel Core i5-9400", ["C1", "C2"]),  # регистр и пробелы не важны, занятый C3 не показывается
+    ("  INTEL CORE I5-9400  ", ["C1", "C2"]),
+    ("Intel Core i5", []),  # точное совпадение: часть названия — это поиск, а не фильтр
+    ("Intel Core i7-8700", ["C4"]),
+    ("   ", ["C1", "C2", "C4", "C5", "C6"]),  # пустой фильтр не сужает
+])
+async def test_cpu_filter_is_exact_model(client, cpus, api, cpu, expected):
+    assert await _names(client, api, cpu=cpu) == expected
+
+
+async def test_cpu_filter_works_with_other_filters(client, cpus, api):
+    assert await _names(client, api, cpu="Intel Core i5-9400", only_available="false", tier="medium") == ["C1", "C2", "C3"]
+    assert await _names(client, api, cpu="Intel Core i5-9400", tier="powerful") == []
+
+
+@pytest.mark.parametrize("params,expected", [
+    ({}, [("Intel Core i5-9400", 2), ("Intel Core i5-10400", 1), ("Intel Core i7-8700", 1), ("Intel Xeon E5-2640 0", 1)]),
+    ({"tier": "powerful"}, [("Intel Core i7-8700", 1)]),
+    ({"tier": "vm"}, []),
+])
+async def test_cpu_options_count_available_pcs_of_tier(client, cpus, api, params, expected):
+    """Занятый C3 не считается; пробел по краям названия не плодит вариант; порядок «как у людей»: i5-9400 раньше i5-10400."""
+    got = (await client.get(api("/catalog/cpus"), params=params)).json()
+    assert [(o["name"], o["available"]) for o in got] == expected
+
+
+async def test_cpu_options_merge_case_variants(client, make_pool, make_computer, make_user, login, api):
+    pool = await make_pool("Cases")
+    await make_computer("D1", pool=pool, tier="medium", cpu="Xeon L5630")
+    await make_computer("D2", pool=pool, tier="medium", cpu="XEON L5630")
+    login(await make_user("emp"))
+    got = (await client.get(api("/catalog/cpus"))).json()
+    assert len(got) == 1 and got[0]["available"] == 2
+    assert await _names(client, api, cpu=got[0]["name"]) == ["D1", "D2"]  # выбранный вариант находит все написания
+
+
+async def test_cpu_options_respect_visibility(client, login, make_user, world, api):
+    login(await make_user("emp", department=world["qa"]))
+    assert (await client.get(api("/catalog/cpus"))).json() == [{"name": "Intel Core i5", "available": 2}]  # A-open и A-qa
+
+
+async def test_cpu_options_follow_profile(client, cpus, api, session):
+    from app.models import HardwareProfile
+    session.add(HardwareProfile(kind="room", name="Топ", min_cpu="i7-8700", min_cpu_mark=12732))
+    await session.commit()
+    pid = (await session.scalar(select(HardwareProfile.id)))
+    got = (await client.get(api("/catalog/cpus"), params={"profile": pid})).json()
+    assert [o["name"] for o in got] == ["Intel Core i7-8700"]
+
+
+@pytest.mark.parametrize("params", [{"tier": "mega"}])
+async def test_cpu_options_reject_invalid_params(client, cpus, api, params):
+    assert (await client.get(api("/catalog/cpus"), params=params)).status_code == 422
+
+
+async def test_cpu_options_need_login(client, api):
+    assert (await client.get(api("/catalog/cpus"))).status_code == 401
+
+
 @pytest.mark.parametrize("params", [{"tier": "mega"}, {"sort": "random"}, {"min_ram": "lots"}, {"gpu": "any"}, {"gpu": "1"}])
 async def test_list_rejects_invalid_params(client, fleet, api, params):
     assert (await client.get(api("/computers"), params=params)).status_code == 422
