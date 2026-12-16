@@ -2,7 +2,7 @@ from fastapi import APIRouter
 
 from app.api.deps import DB, CurrentUser
 from app.models import Computer, Department, HardwareProfile, Tier
-from app.schemas.computer import ComputerDetail, ComputerOut, TierSummary
+from app.schemas.computer import ComputerDetail, ComputerOut, CpuOption, TierSummary
 from app.schemas.department import DepartmentOut
 from app.schemas.profile import ProfileOut
 from app.schemas.service_request import OrderOptions, earliest_wanted_by
@@ -14,6 +14,11 @@ router = APIRouter(tags=["catalog"])
 @router.get("/catalog/summary", response_model=list[TierSummary])
 async def catalog_summary(user: CurrentUser, session: DB, profile: int | None = None) -> list[TierSummary]:
     return await catalog.tier_summary(session, user, profile)
+
+
+@router.get("/catalog/cpus", response_model=list[CpuOption])
+async def catalog_cpus(user: CurrentUser, session: DB, tier: Tier | None = None, profile: int | None = None) -> list[CpuOption]:
+    return await catalog.cpu_options(session, user, tier, profile)
 
 
 @router.get("/profiles", response_model=list[ProfileOut])
@@ -37,12 +42,13 @@ async def list_computers(
     q: str | None = None,
     min_ram: int | None = None,
     gpu: catalog.GpuKind | None = None,
+    cpu: str | None = None,
     profile: int | None = None,
     only_available: bool = True,
     sort: catalog.Sort = "name",
 ) -> list[Computer]:
     return await catalog.list_computers(
-        session, user, tier=tier, q=q, min_ram=min_ram, gpu=gpu, profile_id=profile, only_available=only_available, sort=sort
+        session, user, tier=tier, q=q, min_ram=min_ram, gpu=gpu, cpu=cpu, profile_id=profile, only_available=only_available, sort=sort
     )
 
 

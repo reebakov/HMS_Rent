@@ -13,7 +13,7 @@ import { BuildOrderDialog } from '@/features/catalog/BuildOrderDialog'
 import { ViewToggle, useViewMode } from '@/components/ui/view-toggle'
 import { useSession } from '@/auth/AuthProvider'
 import { useDebouncedSearch } from '@/lib/hooks'
-import { useCatalogSummary, useComputers, useProfiles, useSdConfig, type ComputerFilters } from '@/lib/queries'
+import { useCatalogCpus, useCatalogSummary, useComputers, useProfiles, useSdConfig, type ComputerFilters } from '@/lib/queries'
 import { ProfileOptions } from '@/features/profiles/ProfileOptions'
 import { BOOKING_BATCH_LIMIT, TIERS, TIER_ORDER, requirementLabels } from '@/lib/dictionaries'
 import type { Computer, Tier } from '@/lib/types'
@@ -40,6 +40,7 @@ export function CatalogPage() {
     tier,
     q: params.get('q') ?? undefined,
     min_ram: Number(params.get('min_ram')) || undefined,
+    cpu: params.get('cpu')?.trim() || undefined,
     // старые ссылки с gpu=1 («с видеокартой») открываются как «дискретная»
     gpu: params.get('gpu') === '1' ? 'discrete' : GPU_KINDS.find((k) => k === params.get('gpu')),
     sort: oneOf(params.get('sort'), SORTS, 'name'),
@@ -48,6 +49,7 @@ export function CatalogPage() {
   const session = useSession()
   const summary = useCatalogSummary(session.catalog_refresh_sec, filters.profile)
   const computers = useComputers(filters, session.catalog_refresh_sec)
+  const cpus = useCatalogCpus(tier, filters.profile, session.catalog_refresh_sec).data ?? []
   const [view, setView] = useViewMode('catalog')
   const [vmOpen, setVmOpen] = useState(false)
   const [buildOpen, setBuildOpen] = useState(false)
@@ -141,6 +143,18 @@ export function CatalogPage() {
             <option value="power_desc">Сначала мощнее</option>
             <option value="power_asc">Сначала проще</option>
           </Select>
+          {tier !== 'vm' && (cpus.length > 0 || filters.cpu) && (
+            <Select className="w-56" aria-label="Процессор" value={filters.cpu ?? ''} onChange={(e) => update({ cpu: e.target.value || undefined })}>
+              <option value="">Любой процессор</option>
+              {/* выбранный из ссылки процессор показываем, даже если свободных ПК с ним сейчас нет */}
+              {filters.cpu && !cpus.some((c) => c.name === filters.cpu) && <option value={filters.cpu}>{filters.cpu}</option>}
+              {cpus.map((c) => (
+                <option key={c.name} value={c.name}>
+                  {c.name} · {c.available}
+                </option>
+              ))}
+            </Select>
+          )}
           {tier !== 'vm' && (
             <Select className="w-44" aria-label="Видеокарта" value={filters.gpu ?? ''} onChange={(e) => update({ gpu: e.target.value || undefined })}>
               <option value="">Любая видеокарта</option>

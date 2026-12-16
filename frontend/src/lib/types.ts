@@ -81,6 +81,11 @@ export interface TierSummary {
   max_score: number | null
 }
 
+export interface CpuOption {
+  name: string
+  available: number // свободных ПК с этим процессором
+}
+
 export interface Department {
   id: number
   name: string

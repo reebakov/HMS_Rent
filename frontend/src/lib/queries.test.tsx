@@ -23,7 +23,7 @@ const invalidated = (spy: { mock: { calls: unknown[][] } }) =>
 const keys = (spy: { mock: { calls: unknown[][] } }) => spy.mock.calls.map(([f]) => (f as { queryKey: unknown[] }).queryKey)
 const options = (queryKey: unknown[]) => client.getQueryCache().find({ queryKey })!.observers[0].options
 const refetchInterval = (key: unknown[]) => options(key).refetchInterval
-const ALL_BOOKING_KEYS = ['admin', 'catalog-summary', 'computer', 'computers', 'my-bookings']
+const ALL_BOOKING_KEYS = ['admin', 'catalog-cpus', 'catalog-summary', 'computer', 'computers', 'my-bookings']
 
 beforeEach(() => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
@@ -60,6 +60,19 @@ describe('запросы на чтение', () => {
     hook(() => q.useCatalogSummary(15, 4))
     await waitFor(() => expect(api.get).toHaveBeenCalledWith('/catalog/summary', { profile: 4 }))
     expect(client.getQueryCache().find({ queryKey: ['catalog-summary', 4] })).toBeDefined()
+  })
+
+  it('useCatalogCpus: категория и рум уходят параметрами; у виртуальных запроса нет', async () => {
+    vi.mocked(api.get).mockResolvedValue([{ name: 'Intel Core i5-9400', available: 2 }])
+    const { result } = hook(() => q.useCatalogCpus('medium', 4, 7))
+    await waitFor(() => expect(result.current.data).toEqual([{ name: 'Intel Core i5-9400', available: 2 }]))
+    expect(api.get).toHaveBeenCalledWith('/catalog/cpus', { tier: 'medium', profile: 4 })
+    expect(client.getQueryCache().find({ queryKey: ['catalog-cpus'], exact: false })!.observers[0].options.refetchInterval).toBe(7000)
+
+    vi.mocked(api.get).mockClear()
+    hook(() => q.useCatalogCpus('vm'))
+    await new Promise((r) => setTimeout(r, 20))
+    expect(api.get).not.toHaveBeenCalled()
   })
 
   it('useCatalogSummary: интервал по умолчанию 15 секунд', async () => {

@@ -9,7 +9,7 @@ from app.core.config import settings
 from app.core.errors import NotFound
 from app.db.search import ilike_any
 from app.models import Computer, ComputerStatus, Tier, User
-from app.schemas.computer import ComputerDetail, TierSummary
+from app.schemas.computer import ComputerDetail, CpuOption, TierSummary
 from app.services import profiles
 from app.services.pools import pool_visible, visible_pool_ids
 
@@ -70,6 +70,24 @@ async def tier_summary(session: AsyncSession, user: User, profile_id: int | None
     return result
 
 
+def _cpu_key(name: str):
+    """Сравнение процессоров без учёта регистра и пробелов по краям: в Insight название набирают руками."""
+    return func.lower(func.trim(Computer.cpu)) == name.strip().lower()
+
+
+async def cpu_options(session: AsyncSession, user: User, tier: Tier | None = None, profile_id: int | None = None) -> list[CpuOption]:
+    """Процессоры свободных ПК каталога и сколько их — варианты фильтра «Процессор» (категория и рум те же, что в списке)."""
+    cpu = func.trim(Computer.cpu)
+    stmt = (
+        select(func.min(cpu), func.count(Computer.id))
+        .where(*_visible(user), *await _suitable(session, profile_id), AVAILABLE, cpu != "")
+        .group_by(func.lower(cpu))  # «Intel Core i5-9400» и «intel core i5-9400 » — один процессор, как и в самом фильтре
+    )
+    if tier:
+        stmt = stmt.where(Computer.tier == tier.value)
+    return sorted((CpuOption(name=name, available=n) for name, n in (await session.execute(stmt)).all()), key=lambda o: natural_key(o.name))
+
+
 def _integrated_gpu():
     """Встроенная видеокарта: поле пусто (дискретной нет) или совпадает с шаблоном INTEGRATED_GPU. Остальное — дискретная."""
     gpu = func.coalesce(Computer.gpu, "")
@@ -84,6 +102,7 @@ async def list_computers(
     q: str | None = None,
     min_ram: int | None = None,
     gpu: GpuKind | None = None,
+    cpu: str | None = None,
     profile_id: int | None = None,
     only_available: bool = True,
     sort: Sort = "name",
@@ -97,6 +116,8 @@ async def list_computers(
         stmt = stmt.where(Computer.ram_gb >= min_ram)
     if gpu:
         stmt = stmt.where(_integrated_gpu() if gpu == "integrated" else ~_integrated_gpu())
+    if cpu and cpu.strip():
+        stmt = stmt.where(_cpu_key(cpu))
     if q:
         stmt = stmt.where(ilike_any(q, Computer.name, Computer.hostname, Computer.cpu, Computer.gpu, Computer.location))
     computers = list((await session.scalars(stmt)).unique().all())

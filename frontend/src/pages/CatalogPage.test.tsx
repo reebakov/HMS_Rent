@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { CatalogPage } from './CatalogPage'
 import { api } from '@/lib/api'
 import { failGetOnce, makeComputer, makeProfile, makeSession, renderWithProviders } from '@/test/helpers'
-import type { Computer, TierSummary } from '@/lib/types'
+import type { Computer, CpuOption, TierSummary } from '@/lib/types'
 
 vi.mock('@/lib/api', async (orig) => ({
   ...(await orig<typeof import('@/lib/api')>()),
@@ -27,12 +27,14 @@ const computerCalls = () =>
 const lastComputerQuery = () => computerCalls()[computerCalls().length - 1]
 
 let profiles: ReturnType<typeof makeProfile>[]
+let cpuOptions: CpuOption[]
 const summaryCalls = () => vi.mocked(api.get).mock.calls.filter(([path]) => path === '/catalog/summary').map(([, query]) => query)
 
 let sdEnabled = false // карточка «Сборка по запросу» — только с подключённым Service Desk
 
 beforeEach(() => {
   sdEnabled = false
+  cpuOptions = [{ name: 'Intel Core i5-9400', available: 2 }, { name: 'Intel Core i7-8700', available: 1 }]
   profiles = [
     makeProfile({ id: 1, name: 'PokerStars', min_ram_gb: 16, gpu_required: true }),
     makeProfile({ id: 2, kind: 'tech', name: 'Unity' }),
@@ -43,6 +45,7 @@ beforeEach(() => {
     if (path === '/catalog/summary') return summary
     if (path === '/computers') return computers
     if (path === '/profiles') return profiles
+    if (path === '/catalog/cpus') return cpuOptions
     if (path === '/departments') return []
     if (path === '/vms/options') return { enabled: false, reason: null }
     if (path === '/requests/config') return { enabled: sdEnabled }
@@ -142,6 +145,44 @@ describe('CatalogPage', () => {
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Выбрать несколько' }))
     expect(screen.getByRole('checkbox', { name: 'Выбрать PC-002' })).not.toBeChecked()
+  })
+
+  it('процессор: варианты со счётчиками свободных ПК, выбор уходит в список и в адресную строку, сброс снимает фильтр', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<CatalogPage />)
+    await screen.findByText('PC-001')
+    const select = await screen.findByRole('combobox', { name: 'Процессор' })
+    expect(within(select).getByRole('option', { name: 'Любой процессор' })).toBeInTheDocument()
+    expect(within(select).getByRole('option', { name: 'Intel Core i5-9400 · 2' })).toBeInTheDocument()
+    expect(vi.mocked(api.get)).toHaveBeenCalledWith('/catalog/cpus', { tier: 'medium', profile: undefined })
+
+    await user.selectOptions(select, 'Intel Core i7-8700 · 1')
+    await waitFor(() => expect(lastComputerQuery()).toMatchObject({ cpu: 'Intel Core i7-8700' }))
+    expect(screen.getByRole('combobox', { name: 'Процессор' })).toHaveValue('Intel Core i7-8700')
+
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Процессор' }), 'Любой процессор')
+    await waitFor(() => expect(lastComputerQuery()?.cpu).toBeUndefined())
+  })
+
+  it('процессор из ссылки показан, даже если свободных ПК с ним нет; фильтр остаётся в списке', async () => {
+    renderWithProviders(<CatalogPage />, { route: '/?cpu=Xeon%20L5630' })
+    await screen.findByText('PC-001')
+    expect(lastComputerQuery()).toMatchObject({ cpu: 'Xeon L5630' })
+    expect(screen.getByRole('combobox', { name: 'Процессор' })).toHaveValue('Xeon L5630')
+  })
+
+  it('у категории «Виртуальные» фильтра по процессору нет', async () => {
+    renderWithProviders(<CatalogPage />, { route: '/?tier=vm' })
+    await screen.findByText('PC-001')
+    expect(screen.queryByRole('combobox', { name: 'Процессор' })).not.toBeInTheDocument()
+    expect(vi.mocked(api.get).mock.calls.some(([path]) => path === '/catalog/cpus')).toBe(false)
+  })
+
+  it('нет процессоров и фильтр не выбран — списка «Процессор» нет', async () => {
+    cpuOptions = []
+    renderWithProviders(<CatalogPage />)
+    await screen.findByText('PC-001')
+    expect(screen.queryByRole('combobox', { name: 'Процессор' })).not.toBeInTheDocument()
   })
 
   it('в адресной строке gpu=integrated — встроенная видеокарта, неизвестное значение игнорируется', async () => {
